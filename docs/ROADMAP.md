@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Now: go live (infrastructure)
-1. **GitHub repository.** Authenticate on the dev machine (`gh auth login`), create the repo, push, and invite Kebl as a collaborator.
+1. **Invite Kebl** to the GitHub repository as a collaborator (needs his GitHub username).
 2. **Neon Postgres** via the Vercel Marketplace: pooled `DATABASE_URL`, `DATABASE_POOL_MAX=5`.
 3. **Vercel project.** Link the repo; set `ENCRYPTION_KEY`, `CRON_SECRET`, `BASE_CURRENCY`, `APP_URL`, `AGENT_API_TOKEN`; deploy; seed with `--no-demo`; set real founder e-mails and passwords.
 4. Connect the domain (claudebro.uz or the final domain).

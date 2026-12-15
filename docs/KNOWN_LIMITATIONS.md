@@ -35,6 +35,6 @@
 - Social links and contacts are placeholders. Privacy and terms pages have structure only, with no legal text.
 
 ## Operations
-- Not deployed. No GitHub repository yet (no GitHub auth on the dev machine).
+- Not deployed yet (no Vercel project or Neon database). GitHub repository exists; Kebl not yet invited.
 - No error-monitoring service and no automated backups configured. See SECURITY.md for the plan.
 - No E2E browser tests. Unit and DB integration tests only.
