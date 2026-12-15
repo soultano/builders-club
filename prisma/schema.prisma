@@ -1,0 +1,1376 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// BUILDERS CLUB — relational schema (PostgreSQL)
+//
+// Conventions
+//  * Table names are snake_case plural (@@map), columns snake_case (@map).
+//  * Money: Decimal(20,4) + ISO-4217 currency code. Never floats.
+//  * Every converted amount keeps the ORIGINAL amount, currency and the rate.
+//  * `is_demo = true` marks seeded demo rows. Public pages label them DEMO.
+//  * Financial rows are append-only once posted: corrections are reversal
+//    entries (reverses_id) + an audit log row. See docs/DATABASE_SCHEMA.md.
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ═════════════════════════════ ENUMS ═════════════════════════════
+
+enum ProjectStatus {
+  IDEA
+  DEVELOPMENT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+  SOLD
+}
+
+enum ProjectKind {
+  DIGITAL_PRODUCT
+  TELEGRAM_APP
+  WEBSITE
+  GAME
+  MEDIA_ASSET
+  AGENCY_SERVICE
+  EDUCATION
+  EXPERIMENT
+  OTHER
+}
+
+enum Visibility {
+  PUBLIC
+  UNLISTED
+  PRIVATE
+}
+
+/// How much of an entity's financial data may be published.
+enum DisclosureLevel {
+  FULL // exact figures may be published
+  AGGREGATED // only included in category / consolidated totals
+  PRIVATE // never published
+}
+
+enum TransactionType {
+  REVENUE
+  EXPENSE
+  DONATION
+  FOUNDER_CONTRIBUTION
+  INVESTMENT
+  TRANSFER
+  SAVINGS_ALLOCATION
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  CANCELLED
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  VERIFIED
+  REJECTED
+}
+
+enum LedgerStatus {
+  POSTED
+  VOIDED // replaced by a reversal entry; kept for audit
+}
+
+enum CollectionMethod {
+  MANUAL
+  AUTOMATIC
+  CSV_IMPORT
+  WEBHOOK
+}
+
+enum ProposalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum GoalStatus {
+  ACTIVE
+  COMPLETED
+  PAUSED
+  CANCELLED
+}
+
+enum ContributionSource {
+  BUSINESS_REVENUE
+  FOUNDER
+  EXTERNAL_DONATION
+  SAVINGS_ALLOCATION
+}
+
+enum MediaPlatformCode {
+  YOUTUBE
+  INSTAGRAM
+  TELEGRAM
+  TIKTOK
+  WEBSITE
+  ONLINE_MAGAZINE
+  OTHER
+}
+
+enum OrderStatus {
+  INQUIRY
+  QUOTED
+  CONFIRMED
+  IN_PROGRESS
+  DELIVERED
+  COMPLETED
+  CANCELLED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  WON
+  LOST
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  PARTIALLY_PAID
+  OVERDUE
+  VOID
+}
+
+enum DonationStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+  REFUNDED
+}
+
+enum IntegrationType {
+  OFFICIAL_API
+  WEBHOOK
+  MCP
+  MANUAL
+  CSV_IMPORT
+}
+
+enum IntegrationStatus {
+  NOT_CONNECTED
+  CONNECTED
+  ERROR
+  DISABLED
+}
+
+enum SyncStatus {
+  RUNNING
+  SUCCESS
+  PARTIAL
+  FAILED
+  SKIPPED
+}
+
+enum SyncTrigger {
+  MANUAL
+  SCHEDULED
+  WEBHOOK
+  RETRY
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ArticleType {
+  UPDATE
+  LAUNCH
+  DEVELOPMENT
+  MONTHLY_REPORT
+  MILESTONE
+  LESSON
+}
+
+// ═════════════════════════ USERS & PERMISSIONS ═════════════════════════
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String    @map("password_hash")
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  roles               UserRole[]
+  sessions            Session[]
+  auditLogs           AuditLog[]
+  ownedProjects       Project[]                      @relation("ProjectOwner")
+  projectMemberships  ProjectMember[]
+  createdTransactions FinancialTransaction[]         @relation("TxCreatedBy")
+  verifiedTxs         FinancialTransaction[]         @relation("TxVerifiedBy")
+  reviewedProposals   FinancialTransactionProposal[] @relation("ProposalReviewer")
+  articles            Article[]
+
+  @@map("users")
+}
+
+model Role {
+  id          String  @id @default(cuid())
+  code        String  @unique // SUPER_ADMIN, ADMIN, FINANCE_MANAGER, ...
+  name        String
+  description String?
+
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String  @id @default(cuid())
+  code        String  @unique // e.g. "finance.write"
+  description String?
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id")
+  permissionId String @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId    String   @map("user_id")
+  roleId    String   @map("role_id")
+  grantedAt DateTime @default(now()) @map("granted_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+/// Server-side sessions. Only a SHA-256 hash of the cookie token is stored.
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique @map("token_hash")
+  userId     String   @map("user_id")
+  expiresAt  DateTime @map("expires_at")
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Fixed-window login throttle persisted in the DB (works across serverless instances).
+model RateLimitBucket {
+  key       String   @id
+  count     Int      @default(0)
+  windowEnd DateTime @map("window_end")
+
+  @@map("rate_limit_buckets")
+}
+
+/// Append-only audit trail. Never updated or deleted by the application.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?  @map("actor_id")
+  actorType  String   @default("USER") @map("actor_type") // USER | SYSTEM | INTEGRATION | AI_AGENT
+  action     String // e.g. "transaction.create", "transaction.reverse"
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  before     Json?
+  after      Json?
+  ip         String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ═════════════════════════════ PROJECTS ═════════════════════════════
+
+model ProjectCategory {
+  id        String  @id @default(cuid())
+  slug      String  @unique
+  name      String
+  sortOrder Int     @default(0) @map("sort_order")
+  isDemo    Boolean @default(false) @map("is_demo")
+
+  projects Project[]
+
+  @@map("project_categories")
+}
+
+model Project {
+  id                  String          @id @default(cuid())
+  slug                String          @unique
+  name                String
+  tagline             String?
+  description         String?
+  kind                ProjectKind     @default(DIGITAL_PRODUCT)
+  categoryId          String?         @map("category_id")
+  status              ProjectStatus   @default(IDEA)
+  launchDate          DateTime?       @map("launch_date")
+  websiteUrl          String?         @map("website_url")
+  ownerId             String?         @map("owner_id")
+  revenueModel        String?         @map("revenue_model") // subscription, ads, one-time, commission, ...
+  visibility          Visibility      @default(PRIVATE)
+  financialDisclosure DisclosureLevel @default(PRIVATE) @map("financial_disclosure")
+  isFeatured          Boolean         @default(false) @map("is_featured")
+  sortOrder           Int             @default(0) @map("sort_order")
+  isDemo              Boolean         @default(false) @map("is_demo")
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+
+  category        ProjectCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  owner           User?                  @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  members         ProjectMember[]
+  links           ProjectLink[]
+  metrics         ProjectMetric[]
+  statusHistory   ProjectStatusHistory[]
+  transactions    FinancialTransaction[]
+  budgets         ProjectBudget[]
+  summaries       MonthlyFinancialSummary[]
+  dailySummaries  DailyFinancialSummary[]
+  mediaChannels   MediaChannel[]
+  integrations    Integration[]
+  serviceOrders   ServiceOrder[]
+  articles        Article[]
+  allocations     FinancialAllocation[]
+
+  @@index([status])
+  @@index([visibility])
+  @@map("projects")
+}
+
+model ProjectMember {
+  projectId String   @map("project_id")
+  userId    String   @map("user_id")
+  role      String   @default("member")
+  joinedAt  DateTime @default(now()) @map("joined_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@map("project_members")
+}
+
+/// Website, social accounts, app store, bot, repository...
+model ProjectLink {
+  id        String  @id @default(cuid())
+  projectId String  @map("project_id")
+  type      String // website | telegram | instagram | youtube | github | app | other
+  label     String?
+  url       String
+  isPublic  Boolean @default(true) @map("is_public")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_links")
+}
+
+/// Time-series non-financial metrics per project (users, audience, MAU...).
+model ProjectMetric {
+  id               String             @id @default(cuid())
+  projectId        String             @map("project_id")
+  metricKey        String             @map("metric_key") // users | active_users | audience | ...
+  value            Decimal            @db.Decimal(20, 4)
+  recordedAt       DateTime           @map("recorded_at") @db.Date
+  source           String // "manual", "telegram_bot_api", "ga4", ...
+  collectionMethod CollectionMethod   @default(MANUAL) @map("collection_method")
+  verification     VerificationStatus @default(UNVERIFIED)
+  isPublic         Boolean            @default(false) @map("is_public")
+  isDemo           Boolean            @default(false) @map("is_demo")
+  createdAt        DateTime           @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, metricKey, recordedAt, source])
+  @@map("project_metrics")
+}
+
+model ProjectStatusHistory {
+  id         String         @id @default(cuid())
+  projectId  String         @map("project_id")
+  fromStatus ProjectStatus? @map("from_status")
+  toStatus   ProjectStatus  @map("to_status")
+  note       String?
+  changedBy  String?        @map("changed_by")
+  changedAt  DateTime       @default(now()) @map("changed_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_status_history")
+}
+
+// ═════════════════════════════ FINANCE ═════════════════════════════
+
+model Currency {
+  code      String  @id // ISO 4217: UZS, USD, EUR, RUB, USDT...
+  name      String
+  symbol    String
+  decimals  Int     @default(2)
+  isActive  Boolean @default(true) @map("is_active")
+
+  ratesFrom ExchangeRate[] @relation("RateBase")
+  ratesTo   ExchangeRate[] @relation("RateQuote")
+
+  @@map("currencies")
+}
+
+/// 1 unit of `base` = `rate` units of `quote`, valid on `date`.
+model ExchangeRate {
+  id        String   @id @default(cuid())
+  base      String
+  quote     String
+  rate      Decimal  @db.Decimal(24, 10)
+  date      DateTime @db.Date
+  source    String // "cbu.uz", "manual"
+  createdAt DateTime @default(now()) @map("created_at")
+
+  baseCurrency  Currency @relation("RateBase", fields: [base], references: [code])
+  quoteCurrency Currency @relation("RateQuote", fields: [quote], references: [code])
+
+  @@unique([base, quote, date, source])
+  @@index([base, quote, date])
+  @@map("exchange_rates")
+}
+
+/// Top-level reporting category (e.g. "Digital Products", "Media Network").
+model FinancialCategory {
+  id     String  @id @default(cuid())
+  slug   String  @unique
+  name   String
+  isDemo Boolean @default(false) @map("is_demo")
+
+  transactions FinancialTransaction[]
+
+  @@map("financial_categories")
+}
+
+/// Where revenue comes from: "Telegram Stars", "Ad sale", "Client payment"...
+model RevenueSource {
+  id     String  @id @default(cuid())
+  slug   String  @unique
+  name   String
+  isDemo Boolean @default(false) @map("is_demo")
+
+  transactions FinancialTransaction[]
+
+  @@map("revenue_sources")
+}
+
+model ExpenseCategory {
+  id     String  @id @default(cuid())
+  slug   String  @unique
+  name   String
+  isDemo Boolean @default(false) @map("is_demo")
+
+  transactions FinancialTransaction[]
+  budgets      ProjectBudget[]
+
+  @@map("expense_categories")
+}
+
+/// The ledger. Append-only once POSTED: corrections are reversal rows.
+model FinancialTransaction {
+  id                  String             @id @default(cuid())
+  projectId           String?            @map("project_id") // null = ecosystem level
+  type                TransactionType
+  amount              Decimal            @db.Decimal(20, 4) // ORIGINAL amount, always positive
+  currency            String
+  exchangeRate        Decimal            @map("exchange_rate") @db.Decimal(24, 10) // currency → base
+  baseCurrency        String             @map("base_currency")
+  amountBase          Decimal            @map("amount_base") @db.Decimal(20, 4)
+  occurredAt          DateTime           @map("occurred_at") // accounting (accrual) date
+  settledAt           DateTime?          @map("settled_at") // cash date; null = not settled yet
+  revenueSourceId     String?            @map("revenue_source_id")
+  expenseCategoryId   String?            @map("expense_category_id")
+  financialCategoryId String?            @map("financial_category_id")
+  source              String? // free-form source label / provider
+  description         String? // PRIVATE: never published
+  publicDescription   String?            @map("public_description")
+  paymentStatus       PaymentStatus      @default(PAID) @map("payment_status")
+  verificationStatus  VerificationStatus @default(UNVERIFIED) @map("verification_status")
+  ledgerStatus        LedgerStatus       @default(POSTED) @map("ledger_status")
+  collectionMethod    CollectionMethod   @default(MANUAL) @map("collection_method")
+  externalProvider    String?            @map("external_provider")
+  externalReference   String?            @map("external_reference")
+  isRecurring         Boolean            @default(false) @map("is_recurring")
+  recurrenceRule      String?            @map("recurrence_rule") // e.g. "MONTHLY"
+  transferGroupId     String?            @map("transfer_group_id") // links both legs of a TRANSFER
+  counterpartyProjectId String?          @map("counterparty_project_id")
+  reversesId          String?            @unique @map("reverses_id") // this row reverses that row
+  createdById         String?            @map("created_by_id")
+  verifiedById        String?            @map("verified_by_id")
+  verifiedAt          DateTime?          @map("verified_at")
+  isDemo              Boolean            @default(false) @map("is_demo")
+  createdAt           DateTime           @default(now()) @map("created_at")
+
+  project           Project?               @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  revenueSource     RevenueSource?         @relation(fields: [revenueSourceId], references: [id])
+  expenseCategory   ExpenseCategory?       @relation(fields: [expenseCategoryId], references: [id])
+  financialCategory FinancialCategory?     @relation(fields: [financialCategoryId], references: [id])
+  createdBy         User?                  @relation("TxCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  verifiedBy        User?                  @relation("TxVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  reverses          FinancialTransaction?  @relation("Reversal", fields: [reversesId], references: [id])
+  reversedBy        FinancialTransaction?  @relation("Reversal")
+  allocations       FinancialAllocation[]
+  goalContribution  GoalContribution?
+  payment           Payment?
+  donationTx        DonationTransaction?
+
+  @@unique([externalProvider, externalReference])
+  @@index([occurredAt])
+  @@index([projectId, occurredAt])
+  @@index([type, occurredAt])
+  @@map("financial_transactions")
+}
+
+/// Suggestions from integrations / AI agents. Never posted without human approval.
+model FinancialTransactionProposal {
+  id            String         @id @default(cuid())
+  proposedBy    String         @map("proposed_by") // "integration:stripe", "ai:reconciler"
+  payload       Json // validated TransactionInput shape
+  reason        String?
+  status        ProposalStatus @default(PENDING)
+  reviewerId    String?        @map("reviewer_id")
+  reviewedAt    DateTime?      @map("reviewed_at")
+  resultTxId    String?        @map("result_tx_id")
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  reviewer User? @relation("ProposalReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("financial_transaction_proposals")
+}
+
+model ProjectBudget {
+  id                String           @id @default(cuid())
+  projectId         String           @map("project_id")
+  expenseCategoryId String?          @map("expense_category_id")
+  periodStart       DateTime         @map("period_start") @db.Date
+  periodEnd         DateTime         @map("period_end") @db.Date
+  amount            Decimal          @db.Decimal(20, 4)
+  currency          String
+  note              String?
+  isDemo            Boolean          @default(false) @map("is_demo")
+
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  expenseCategory ExpenseCategory? @relation(fields: [expenseCategoryId], references: [id])
+
+  @@map("project_budgets")
+}
+
+/// Materialised aggregates. PUBLIC dashboards read ONLY from here (never raw ledger).
+/// project_id NULL = consolidated ecosystem row. Amounts in base_currency.
+model MonthlyFinancialSummary {
+  id                  String   @id @default(cuid())
+  projectId           String?  @map("project_id")
+  categorySlug        String?  @map("category_slug") // project category, for category roll-ups
+  month               DateTime @db.Date // first day of month
+  baseCurrency        String   @map("base_currency")
+  revenue             Decimal  @default(0) @db.Decimal(20, 4)
+  expenses            Decimal  @default(0) @db.Decimal(20, 4)
+  netProfit           Decimal  @default(0) @map("net_profit") @db.Decimal(20, 4)
+  cashIn              Decimal  @default(0) @map("cash_in") @db.Decimal(20, 4)
+  cashOut             Decimal  @default(0) @map("cash_out") @db.Decimal(20, 4)
+  donations           Decimal  @default(0) @db.Decimal(20, 4)
+  founderContributions Decimal @default(0) @map("founder_contributions") @db.Decimal(20, 4)
+  investments         Decimal  @default(0) @db.Decimal(20, 4)
+  transactionCount    Int      @default(0) @map("transaction_count")
+  verifiedShare       Decimal  @default(0) @map("verified_share") @db.Decimal(5, 4) // 0..1
+  hasDemoData         Boolean  @default(false) @map("has_demo_data")
+  computedAt          DateTime @default(now()) @map("computed_at")
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, month, baseCurrency])
+  @@index([month])
+  @@map("monthly_financial_summaries")
+}
+
+/// Daily aggregates (same rules as monthly) for 7d / 30d / 90d public filters.
+model DailyFinancialSummary {
+  id           String   @id @default(cuid())
+  projectId    String?  @map("project_id")
+  categorySlug String?  @map("category_slug")
+  day          DateTime @db.Date
+  baseCurrency String   @map("base_currency")
+  revenue      Decimal  @default(0) @db.Decimal(20, 4)
+  expenses     Decimal  @default(0) @db.Decimal(20, 4)
+  netProfit    Decimal  @default(0) @map("net_profit") @db.Decimal(20, 4)
+  cashIn       Decimal  @default(0) @map("cash_in") @db.Decimal(20, 4)
+  cashOut      Decimal  @default(0) @map("cash_out") @db.Decimal(20, 4)
+  donations    Decimal  @default(0) @db.Decimal(20, 4)
+  hasDemoData  Boolean  @default(false) @map("has_demo_data")
+  computedAt   DateTime @default(now()) @map("computed_at")
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([day])
+  @@index([projectId, day])
+  @@map("daily_financial_summaries")
+}
+
+/// Earmarks part of a transaction for a goal / project / reserve.
+/// Sum of allocations per transaction must not exceed the transaction amount.
+model FinancialAllocation {
+  id            String   @id @default(cuid())
+  transactionId String   @map("transaction_id")
+  projectId     String?  @map("project_id")
+  goalId        String?  @map("goal_id")
+  purpose       String // "goal", "reserve", "reinvest"
+  amount        Decimal  @db.Decimal(20, 4) // in the transaction's currency
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  transaction FinancialTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  project     Project?             @relation(fields: [projectId], references: [id])
+  goal        Goal?                @relation(fields: [goalId], references: [id])
+
+  @@map("financial_allocations")
+}
+
+// ═════════════════════════════ GOALS ═════════════════════════════
+
+model GoalCategory {
+  id     String @id @default(cuid())
+  slug   String @unique
+  name   String
+
+  goals Goal[]
+
+  @@map("goal_categories")
+}
+
+model Goal {
+  id                  String     @id @default(cuid())
+  slug                String     @unique
+  code                String? // "GOAL 01"
+  title               String
+  description         String?
+  categoryId          String?    @map("category_id")
+  targetAmount        Decimal    @map("target_amount") @db.Decimal(20, 4)
+  currency            String
+  startDate           DateTime?  @map("start_date") @db.Date
+  targetDate          DateTime?  @map("target_date") @db.Date
+  status              GoalStatus @default(ACTIVE)
+  isPublic            Boolean    @default(true) @map("is_public")
+  showContributions   Boolean    @default(true) @map("show_contributions")
+  sortOrder           Int        @default(0) @map("sort_order")
+  isDemo              Boolean    @default(false) @map("is_demo")
+  createdAt           DateTime   @default(now()) @map("created_at")
+  updatedAt           DateTime   @updatedAt @map("updated_at")
+
+  category      GoalCategory?         @relation(fields: [categoryId], references: [id])
+  contributions GoalContribution[]
+  milestones    GoalMilestone[]
+  history       GoalProgressHistory[]
+  allocations   FinancialAllocation[]
+  campaigns     DonationCampaign[]
+
+  @@map("goals")
+}
+
+/// Each contribution may be backed by at most ONE ledger row or donation
+/// (unique FKs) so the same money can never be counted twice.
+model GoalContribution {
+  id                 String             @id @default(cuid())
+  goalId             String             @map("goal_id")
+  source             ContributionSource
+  amount             Decimal            @db.Decimal(20, 4) // original
+  currency           String
+  exchangeRate       Decimal            @map("exchange_rate") @db.Decimal(24, 10) // currency → goal currency
+  amountGoalCurrency Decimal            @map("amount_goal_currency") @db.Decimal(20, 4)
+  contributedAt      DateTime           @map("contributed_at")
+  transactionId      String?            @unique @map("transaction_id")
+  donationId         String?            @unique @map("donation_id")
+  note               String?
+  verification       VerificationStatus @default(UNVERIFIED)
+  isDemo             Boolean            @default(false) @map("is_demo")
+  createdAt          DateTime           @default(now()) @map("created_at")
+
+  goal        Goal                  @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  transaction FinancialTransaction? @relation(fields: [transactionId], references: [id])
+  donation    Donation?             @relation(fields: [donationId], references: [id])
+
+  @@index([goalId, contributedAt])
+  @@map("goal_contributions")
+}
+
+model GoalMilestone {
+  id           String    @id @default(cuid())
+  goalId       String    @map("goal_id")
+  title        String
+  targetAmount Decimal   @map("target_amount") @db.Decimal(20, 4)
+  reachedAt    DateTime? @map("reached_at")
+  sortOrder    Int       @default(0) @map("sort_order")
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@map("goal_milestones")
+}
+
+model GoalProgressHistory {
+  id            String   @id @default(cuid())
+  goalId        String   @map("goal_id")
+  recordedAt    DateTime @default(now()) @map("recorded_at")
+  currentAmount Decimal  @map("current_amount") @db.Decimal(20, 4)
+  targetAmount  Decimal  @map("target_amount") @db.Decimal(20, 4)
+  percent       Decimal  @db.Decimal(7, 4)
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, recordedAt])
+  @@map("goal_progress_history")
+}
+
+// ═════════════════════════════ MEDIA & ADVERTISING ═════════════════════════════
+
+model MediaPlatform {
+  id   String            @id @default(cuid())
+  code MediaPlatformCode @unique
+  name String
+
+  channels MediaChannel[]
+
+  @@map("media_platforms")
+}
+
+model MediaChannel {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  name        String
+  platformId  String     @map("platform_id")
+  projectId   String?    @map("project_id")
+  handle      String?
+  url         String?
+  externalId  String?    @map("external_id") // channel id on the platform
+  language    String?
+  topic       String?
+  visibility  Visibility @default(PUBLIC)
+  acceptsAds  Boolean    @default(false) @map("accepts_ads")
+  isDemo      Boolean    @default(false) @map("is_demo")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  platform  MediaPlatform         @relation(fields: [platformId], references: [id])
+  project   Project?              @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  metrics   MediaMetric[]
+  content   MediaContent[]
+  inventory AdvertisingInventory[]
+  integrations Integration[]
+
+  @@map("media_channels")
+}
+
+/// Daily snapshot of channel metrics. One row per channel/date/source.
+model MediaMetric {
+  id               String           @id @default(cuid())
+  channelId        String           @map("channel_id")
+  date             DateTime         @db.Date
+  followers        Int?
+  subscribers      Int?
+  views            BigInt?
+  reach            BigInt?
+  engagementRate   Decimal?         @map("engagement_rate") @db.Decimal(7, 4) // 0..1
+  averageViews     Int?             @map("average_views")
+  revenue          Decimal?         @db.Decimal(20, 4)
+  revenueCurrency  String?          @map("revenue_currency")
+  adPrice          Decimal?         @map("ad_price") @db.Decimal(20, 4)
+  adPriceCurrency  String?          @map("ad_price_currency")
+  source           String
+  collectionMethod CollectionMethod @default(MANUAL) @map("collection_method")
+  isDemo           Boolean          @default(false) @map("is_demo")
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  channel MediaChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, date, source])
+  @@map("media_metrics")
+}
+
+model MediaContent {
+  id          String    @id @default(cuid())
+  channelId   String    @map("channel_id")
+  externalId  String?   @map("external_id")
+  title       String
+  url         String?
+  publishedAt DateTime? @map("published_at")
+  views       BigInt?
+  likes       Int?
+  comments    Int?
+  shares      Int?
+  isSponsored Boolean   @default(false) @map("is_sponsored")
+  isDemo      Boolean   @default(false) @map("is_demo")
+  syncedAt    DateTime? @map("synced_at")
+
+  channel MediaChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, externalId])
+  @@map("media_content")
+}
+
+/// A sellable ad slot on a channel (format).
+model AdvertisingInventory {
+  id          String  @id @default(cuid())
+  channelId   String  @map("channel_id")
+  format      String // "post", "story", "integration_60s", "pinned_24h", "banner"...
+  title       String
+  description String?
+  isActive    Boolean @default(true) @map("is_active")
+  isDemo      Boolean @default(false) @map("is_demo")
+
+  channel MediaChannel       @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  rates   AdvertisingRate[]
+  orders  AdvertisingOrder[]
+
+  @@map("advertising_inventory")
+}
+
+model AdvertisingRate {
+  id              String    @id @default(cuid())
+  inventoryId     String    @map("inventory_id")
+  price           Decimal   @db.Decimal(20, 4)
+  currency        String
+  packageName     String?   @map("package_name") // discount package
+  minQuantity     Int       @default(1) @map("min_quantity")
+  discountPercent Decimal   @default(0) @map("discount_percent") @db.Decimal(5, 2)
+  validFrom       DateTime  @default(now()) @map("valid_from")
+  validTo         DateTime? @map("valid_to")
+  isDemo          Boolean   @default(false) @map("is_demo")
+
+  inventory AdvertisingInventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@map("advertising_rates")
+}
+
+/// Inquiry-based ordering. No automated booking/payment capture yet.
+model AdvertisingOrder {
+  id             String      @id @default(cuid())
+  trackingCode   String      @unique @map("tracking_code")
+  inventoryId    String?     @map("inventory_id")
+  clientId       String?     @map("client_id")
+  contactName    String      @map("contact_name")
+  contactEmail   String?     @map("contact_email")
+  contactPhone   String?     @map("contact_phone")
+  contactTelegram String?    @map("contact_telegram")
+  desiredDate    DateTime?   @map("desired_date")
+  quantity       Int         @default(1)
+  budget         Decimal?    @db.Decimal(20, 4)
+  currency       String?
+  message        String?
+  status         OrderStatus @default(INQUIRY)
+  quotedPrice    Decimal?    @map("quoted_price") @db.Decimal(20, 4)
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  inventory     AdvertisingInventory? @relation(fields: [inventoryId], references: [id], onDelete: SetNull)
+  client        Client?               @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  statusHistory OrderStatusHistory[]
+  invoices      Invoice[]
+
+  @@map("advertising_orders")
+}
+
+// ═════════════════════════════ SERVICES & ORDERS ═════════════════════════════
+
+model Service {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  name        String
+  summary     String?
+  description String?
+  category    String? // marketing | development | design | consulting
+  isPublic    Boolean @default(true) @map("is_public")
+  sortOrder   Int     @default(0) @map("sort_order")
+  isDemo      Boolean @default(false) @map("is_demo")
+
+  packages ServicePackage[]
+  orders   ServiceOrder[]
+  leads    Lead[]
+
+  @@map("services")
+}
+
+model ServicePackage {
+  id        String   @id @default(cuid())
+  serviceId String   @map("service_id")
+  name      String
+  price     Decimal? @db.Decimal(20, 4) // null = "on request"
+  currency  String?
+  features  Json? // string[]
+  isActive  Boolean  @default(true) @map("is_active")
+  isDemo    Boolean  @default(false) @map("is_demo")
+
+  service Service        @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  orders  ServiceOrder[]
+
+  @@map("service_packages")
+}
+
+/// Client names are PRIVATE by default and never published automatically.
+model Client {
+  id            String   @id @default(cuid())
+  name          String
+  company       String?
+  email         String?
+  phone         String?
+  telegram      String?
+  notes         String?
+  publicConsent Boolean  @default(false) @map("public_consent") // may be shown as a public reference
+  isDemo        Boolean  @default(false) @map("is_demo")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  orders   ServiceOrder[]
+  adOrders AdvertisingOrder[]
+  invoices Invoice[]
+  leads    Lead[]
+
+  @@map("clients")
+}
+
+model Lead {
+  id        String     @id @default(cuid())
+  name      String
+  email     String?
+  phone     String?
+  telegram  String?
+  source    String     @default("website") // website_contact | partnership | advertising | ...
+  topic     String?
+  message   String?
+  serviceId String?    @map("service_id")
+  clientId  String?    @map("client_id")
+  status    LeadStatus @default(NEW)
+  locale    String?
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  service Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  client  Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("leads")
+}
+
+model ServiceOrder {
+  id        String      @id @default(cuid())
+  clientId  String      @map("client_id")
+  serviceId String?     @map("service_id")
+  packageId String?     @map("package_id")
+  projectId String?     @map("project_id")
+  title     String
+  status    OrderStatus @default(INQUIRY)
+  amount    Decimal?    @db.Decimal(20, 4)
+  currency  String?
+  startDate DateTime?   @map("start_date")
+  dueDate   DateTime?   @map("due_date")
+  isDemo    Boolean     @default(false) @map("is_demo")
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  client        Client               @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  service       Service?             @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  package       ServicePackage?      @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  project       Project?             @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  statusHistory OrderStatusHistory[]
+  invoices      Invoice[]
+
+  @@map("service_orders")
+}
+
+model OrderStatusHistory {
+  id                 String       @id @default(cuid())
+  serviceOrderId     String?      @map("service_order_id")
+  advertisingOrderId String?      @map("advertising_order_id")
+  fromStatus         OrderStatus? @map("from_status")
+  toStatus           OrderStatus  @map("to_status")
+  note               String?
+  changedBy          String?      @map("changed_by")
+  changedAt          DateTime     @default(now()) @map("changed_at")
+
+  serviceOrder     ServiceOrder?     @relation(fields: [serviceOrderId], references: [id], onDelete: Cascade)
+  advertisingOrder AdvertisingOrder? @relation(fields: [advertisingOrderId], references: [id], onDelete: Cascade)
+
+  @@map("order_status_history")
+}
+
+model Invoice {
+  id                 String        @id @default(cuid())
+  number             String        @unique
+  clientId           String        @map("client_id")
+  serviceOrderId     String?       @map("service_order_id")
+  advertisingOrderId String?       @map("advertising_order_id")
+  amount             Decimal       @db.Decimal(20, 4)
+  currency           String
+  status             InvoiceStatus @default(DRAFT)
+  issuedAt           DateTime?     @map("issued_at")
+  dueAt              DateTime?     @map("due_at")
+  isDemo             Boolean       @default(false) @map("is_demo")
+  createdAt          DateTime      @default(now()) @map("created_at")
+
+  client           Client            @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  serviceOrder     ServiceOrder?     @relation(fields: [serviceOrderId], references: [id], onDelete: SetNull)
+  advertisingOrder AdvertisingOrder? @relation(fields: [advertisingOrderId], references: [id], onDelete: SetNull)
+  payments         Payment[]
+
+  @@map("invoices")
+}
+
+/// Verified payment event. Linked 1:1 to the ledger row it produced.
+model Payment {
+  id                String        @id @default(cuid())
+  invoiceId         String?       @map("invoice_id")
+  provider          String // payme | click | stripe | bank | cash | crypto
+  externalReference String?       @map("external_reference")
+  amount            Decimal       @db.Decimal(20, 4)
+  currency          String
+  status            PaymentStatus @default(PENDING)
+  paidAt            DateTime?     @map("paid_at")
+  transactionId     String?       @unique @map("transaction_id")
+  rawPayload        Json?         @map("raw_payload")
+  createdAt         DateTime      @default(now()) @map("created_at")
+
+  invoice     Invoice?              @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  transaction FinancialTransaction? @relation(fields: [transactionId], references: [id])
+
+  @@unique([provider, externalReference])
+  @@map("payments")
+}
+
+// ═════════════════════════════ DONATIONS ═════════════════════════════
+
+model DonationCampaign {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  description String?
+  goalId      String?   @map("goal_id")
+  isActive    Boolean   @default(true) @map("is_active")
+  startsAt    DateTime? @map("starts_at")
+  endsAt      DateTime? @map("ends_at")
+  isDemo      Boolean   @default(false) @map("is_demo")
+
+  goal      Goal?      @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  donations Donation[]
+
+  @@map("donation_campaigns")
+}
+
+model Donation {
+  id            String         @id @default(cuid())
+  campaignId    String?        @map("campaign_id")
+  donorName     String?        @map("donor_name")
+  donorContact  String?        @map("donor_contact") // PRIVATE
+  isAnonymous   Boolean        @default(true) @map("is_anonymous")
+  publicConsent Boolean        @default(false) @map("public_consent")
+  amount        Decimal        @db.Decimal(20, 4)
+  currency      String
+  message       String?
+  status        DonationStatus @default(PENDING)
+  isDemo        Boolean        @default(false) @map("is_demo")
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  campaign         DonationCampaign?     @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  transactions     DonationTransaction[]
+  goalContribution GoalContribution?
+
+  @@map("donations")
+}
+
+model DonationTransaction {
+  id                String         @id @default(cuid())
+  donationId        String         @map("donation_id")
+  provider          String
+  externalReference String?        @map("external_reference")
+  status            DonationStatus
+  transactionId     String?        @unique @map("transaction_id") // ledger row (type DONATION)
+  rawPayload        Json?          @map("raw_payload")
+  createdAt         DateTime       @default(now()) @map("created_at")
+
+  donation    Donation              @relation(fields: [donationId], references: [id], onDelete: Cascade)
+  transaction FinancialTransaction? @relation(fields: [transactionId], references: [id])
+
+  @@unique([provider, externalReference])
+  @@map("donation_transactions")
+}
+
+// ═════════════════════════════ INTEGRATIONS ═════════════════════════════
+
+model Integration {
+  id                   String            @id @default(cuid())
+  provider             String // registry key: "github", "cbu_rates", "youtube"...
+  name                 String
+  type                 IntegrationType
+  authMethod           String            @map("auth_method") // none | api_key | oauth2 | bot_token | webhook_secret
+  status               IntegrationStatus @default(NOT_CONNECTED)
+  projectId            String?           @map("project_id")
+  channelId            String?           @map("channel_id")
+  config               Json? // NON-secret settings (repo name, channel id...)
+  syncFrequencyMinutes Int?              @map("sync_frequency_minutes")
+  isEnabled            Boolean           @default(true) @map("is_enabled")
+  lastSyncAt           DateTime?         @map("last_sync_at")
+  lastSuccessAt        DateTime?         @map("last_success_at")
+  lastError            String?           @map("last_error")
+  consecutiveFailures  Int               @default(0) @map("consecutive_failures")
+  nextSyncAt           DateTime?         @map("next_sync_at")
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+
+  project     Project?               @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  channel     MediaChannel?          @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  credentials IntegrationCredential[]
+  syncLogs    IntegrationSyncLog[]
+  metrics     IntegrationMetric[]
+  webhooks    IntegrationWebhook[]
+  mappings    IntegrationMapping[]
+
+  @@index([provider])
+  @@map("integrations")
+}
+
+/// AES-256-GCM encrypted secrets. Plaintext never stored, never sent to the client.
+model IntegrationCredential {
+  id             String    @id @default(cuid())
+  integrationId  String    @map("integration_id")
+  key            String // "api_token", "refresh_token"...
+  ciphertext     String
+  iv             String
+  authTag        String    @map("auth_tag")
+  keyVersion     Int       @default(1) @map("key_version")
+  expiresAt      DateTime? @map("expires_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, key])
+  @@map("integration_credentials")
+}
+
+model IntegrationSyncLog {
+  id             String      @id @default(cuid())
+  integrationId  String      @map("integration_id")
+  trigger        SyncTrigger
+  status         SyncStatus  @default(RUNNING)
+  idempotencyKey String?     @unique @map("idempotency_key")
+  attempt        Int         @default(1)
+  startedAt      DateTime    @default(now()) @map("started_at")
+  finishedAt     DateTime?   @map("finished_at")
+  recordsFetched Int         @default(0) @map("records_fetched")
+  recordsWritten Int         @default(0) @map("records_written")
+  error          String?
+  details        Json?
+
+  integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@index([integrationId, startedAt])
+  @@map("integration_sync_logs")
+}
+
+/// Raw normalised metric points from any provider (historical snapshots).
+model IntegrationMetric {
+  id            String   @id @default(cuid())
+  integrationId String   @map("integration_id")
+  metricKey     String   @map("metric_key")
+  date          DateTime @db.Date
+  value         Decimal  @db.Decimal(24, 4)
+  dimension     String   @default("") // e.g. "repo:builders-club" or "" for total
+  unit          String?
+  collectedAt   DateTime @default(now()) @map("collected_at")
+
+  integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, metricKey, date, dimension])
+  @@map("integration_metrics")
+}
+
+model IntegrationWebhook {
+  id             String    @id @default(cuid())
+  integrationId  String    @map("integration_id")
+  eventId        String    @map("event_id") // provider event id → idempotency
+  eventType      String?   @map("event_type")
+  signatureValid Boolean   @map("signature_valid")
+  payload        Json
+  status         String    @default("RECEIVED") // RECEIVED | PROCESSED | IGNORED | FAILED
+  error          String?
+  receivedAt     DateTime  @default(now()) @map("received_at")
+  processedAt    DateTime? @map("processed_at")
+
+  integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, eventId])
+  @@map("integration_webhooks")
+}
+
+/// Maps external ids to internal entities (e.g. YouTube channel → media_channels.id).
+model IntegrationMapping {
+  id            String @id @default(cuid())
+  integrationId String @map("integration_id")
+  externalType  String @map("external_type")
+  externalId    String @map("external_id")
+  internalType  String @map("internal_type")
+  internalId    String @map("internal_id")
+
+  integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, externalType, externalId])
+  @@map("integration_mappings")
+}
+
+// ═════════════════════════════ CONTENT ═════════════════════════════
+
+model ContentCategory {
+  id   String @id @default(cuid())
+  slug String @unique
+  name String
+
+  articles Article[]
+
+  @@map("categories")
+}
+
+model Tag {
+  id   String @id @default(cuid())
+  slug String @unique
+  name String
+
+  articles ArticleTag[]
+
+  @@map("tags")
+}
+
+model Article {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  type        ArticleType   @default(UPDATE)
+  title       String
+  excerpt     String?
+  body        String?
+  status      ContentStatus @default(DRAFT)
+  publishedAt DateTime?     @map("published_at")
+  categoryId  String?       @map("category_id")
+  projectId   String?       @map("project_id")
+  authorId    String?       @map("author_id")
+  isDemo      Boolean       @default(false) @map("is_demo")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  category ContentCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  project  Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  author   User?            @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  tags     ArticleTag[]
+
+  @@index([status, publishedAt])
+  @@map("articles")
+}
+
+model ArticleTag {
+  articleId String @map("article_id")
+  tagId     String @map("tag_id")
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, tagId])
+  @@map("article_tags")
+}
+
+/// Generic translations for any entity field. Base rows hold the default (uz) text.
+model Translation {
+  id         String   @id @default(cuid())
+  entityType String   @map("entity_type") // "project", "goal", "article", "service"...
+  entityId   String   @map("entity_id")
+  locale     String // "ru", "en", future locales
+  field      String // "name", "description"...
+  value      String
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@unique([entityType, entityId, locale, field])
+  @@index([entityType, entityId])
+  @@map("translations")
+}
+
+model Announcement {
+  id        String        @id @default(cuid())
+  title     String
+  body      String?
+  href      String?
+  status    ContentStatus @default(DRAFT)
+  startsAt  DateTime?     @map("starts_at")
+  endsAt    DateTime?     @map("ends_at")
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  @@map("announcements")
+}
+
+/// Frozen, approved public report (e.g. "November 2026"). `data` holds only approved fields.
+model PublicReport {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  periodStart DateTime      @map("period_start") @db.Date
+  periodEnd   DateTime      @map("period_end") @db.Date
+  data        Json
+  status      ContentStatus @default(DRAFT)
+  approvedBy  String?       @map("approved_by")
+  publishedAt DateTime?     @map("published_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  @@map("public_reports")
+}
+
+// ═════════════════════════════ SETTINGS ═════════════════════════════
+
+/// Singleton (id = "default"): what the public financial dashboard may show.
+model PublicDisclosureSettings {
+  id                  String          @id @default("default")
+  revenue             DisclosureLevel @default(AGGREGATED)
+  expenses            DisclosureLevel @default(AGGREGATED)
+  netProfit           DisclosureLevel @default(AGGREGATED) @map("net_profit")
+  projectMetrics      DisclosureLevel @default(AGGREGATED) @map("project_metrics")
+  donations           DisclosureLevel @default(AGGREGATED)
+  goalContributions   DisclosureLevel @default(AGGREGATED) @map("goal_contributions")
+  showDemoData        Boolean         @default(true) @map("show_demo_data")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+  updatedBy           String?         @map("updated_by")
+
+  @@map("public_disclosure_settings")
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}

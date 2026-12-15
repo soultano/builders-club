@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/*
+ * ─── DESIGN TOKENS (single source for Kebl's redesign) ───────────────────────
+ * The foundation is a NEUTRAL GRAYSCALE WIREFRAME. Change brand colors,
+ * typography, radii and spacing here; components only use these tokens via
+ * Tailwind classes (bg-surface, text-muted, border-line, rounded-card ...).
+ */
+:root {
+  --bc-bg: #ffffff;
+  --bc-surface: #f5f5f5;
+  --bc-surface-2: #ebebeb;
+  --bc-fg: #111111;
+  --bc-muted: #6b6b6b;
+  --bc-line: #d9d9d9;
+  --bc-accent: #111111;
+  --bc-accent-fg: #ffffff;
+  --bc-positive: #3a3a3a;
+  --bc-negative: #7a7a7a;
+  --bc-demo: #9a9a9a;
+  /* chart series — grayscale ramp; replace with brand palette later */
+  --bc-chart-1: #111111;
+  --bc-chart-2: #555555;
+  --bc-chart-3: #8a8a8a;
+  --bc-chart-4: #b5b5b5;
+  --bc-chart-5: #d0d0d0;
+  --bc-radius-card: 6px;
+  --bc-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --bc-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@theme inline {
+  --color-bg: var(--bc-bg);
+  --color-surface: var(--bc-surface);
+  --color-surface-2: var(--bc-surface-2);
+  --color-fg: var(--bc-fg);
+  --color-muted: var(--bc-muted);
+  --color-line: var(--bc-line);
+  --color-accent: var(--bc-accent);
+  --color-accent-fg: var(--bc-accent-fg);
+  --color-positive: var(--bc-positive);
+  --color-negative: var(--bc-negative);
+  --color-demo: var(--bc-demo);
+  --radius-card: var(--bc-radius-card);
+  --font-sans: var(--bc-font-sans);
+  --font-mono: var(--bc-font-mono);
+}
+
+body {
+  background: var(--bc-bg);
+  color: var(--bc-fg);
+  font-family: var(--bc-font-sans);
+}
+
+/* Visual marker for any DEMO data (seeded sample rows). */
+.demo-stripe {
+  background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(0, 0, 0, 0.035) 8px 16px);
+}

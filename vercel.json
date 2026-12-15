@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "prisma generate && prisma migrate deploy && next build",
+  "schedules": {
+    "integrations-sync": { "schedule": "*/30 * * * *", "path": "/api/cron/sync", "requestMethod": "GET" },
+    "financial-aggregation": { "schedule": "15 * * * *", "path": "/api/cron/aggregate", "requestMethod": "GET" }
+  }
+}
