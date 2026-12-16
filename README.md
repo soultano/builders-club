@@ -105,3 +105,7 @@ docs/                architecture and handover documentation
 5. The schedules in `vercel.json` (`integrations-sync` every 30 min, `financial-aggregation` hourly) call `/api/cron/*` with `Bearer CRON_SECRET`.
 
 Details: [docs/SYSTEM_ARCHITECTURE.md#deployment](docs/SYSTEM_ARCHITECTURE.md#deployment).
+
+## Contributing
+
+One repository, every change committed here — see [CONTRIBUTING.md](CONTRIBUTING.md). Production: https://builders-club-lime.vercel.app
