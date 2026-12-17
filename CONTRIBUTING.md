@@ -42,4 +42,4 @@ npm run deploy
 
 Moving to Vercel Pro would let us reconnect `soultano/builders-club` and turn on automatic deploys on push.
 
-Production: https://builders-club-lime.vercel.app
+Production: https://claudebro.uz (fallback: https://builders-club-lime.vercel.app)

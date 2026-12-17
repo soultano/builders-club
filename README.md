@@ -108,4 +108,4 @@ Details: [docs/SYSTEM_ARCHITECTURE.md#deployment](docs/SYSTEM_ARCHITECTURE.md#de
 
 ## Contributing
 
-One repository, every change committed here — see [CONTRIBUTING.md](CONTRIBUTING.md). Production: https://builders-club-lime.vercel.app
+One repository, every change committed here — see [CONTRIBUTING.md](CONTRIBUTING.md). Production: https://claudebro.uz (fallback: https://builders-club-lime.vercel.app)
