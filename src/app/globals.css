@@ -56,3 +56,79 @@ body {
 .demo-stripe {
   background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(0, 0, 0, 0.035) 8px 16px);
 }
+
+/*
+ * ─── BRAND THEME (public site) ──────────────────────────────────────────────
+ * Dark "AI-builder" look. Applied via <html class="theme-brand"> in the public
+ * layout only; the admin keeps the neutral wireframe tokens above.
+ */
+.theme-brand {
+  --bc-bg: #0a0a0b;
+  --bc-surface: #131315;
+  --bc-surface-2: #1d1d20;
+  --bc-fg: #f4f1ea;
+  --bc-muted: #9c978d;
+  --bc-line: #27272b;
+  --bc-accent: #ff6b3d;
+  --bc-accent-fg: #0a0a0b;
+  --bc-positive: #7ee0a1;
+  --bc-negative: #ff8a7a;
+  --bc-demo: #8a857c;
+  --bc-chart-1: #ff6b3d;
+  --bc-chart-2: #ffb08f;
+  --bc-chart-3: #c9c3b8;
+  --bc-chart-4: #7d786f;
+  --bc-chart-5: #4a4740;
+  --bc-radius-card: 14px;
+  --bc-font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  color-scheme: dark;
+}
+.theme-brand .demo-stripe {
+  background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(255, 255, 255, 0.03) 8px 16px);
+}
+.theme-brand ::selection {
+  background: var(--bc-accent);
+  color: var(--bc-accent-fg);
+}
+.font-display {
+  font-family: var(--font-display), var(--bc-font-sans);
+  letter-spacing: -0.02em;
+}
+/* soft glow behind hero / CTA blocks */
+.brand-glow {
+  background:
+    radial-gradient(60% 50% at 70% 0%, rgba(255, 107, 61, 0.18), transparent 70%),
+    radial-gradient(40% 40% at 0% 100%, rgba(255, 176, 143, 0.08), transparent 70%);
+}
+.brand-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
+.text-gradient {
+  background: linear-gradient(90deg, #ff6b3d, #ffb08f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@keyframes bc-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.marquee-track {
+  animation: bc-marquee 40s linear infinite;
+}
+@keyframes bc-blink {
+  50% { opacity: 0; }
+}
+.caret::after {
+  content: "▍";
+  margin-left: 2px;
+  color: var(--bc-accent);
+  animation: bc-blink 1s steps(1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track, .caret::after { animation: none; }
+}

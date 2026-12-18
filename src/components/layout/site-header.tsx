@@ -7,11 +7,10 @@ import { LanguageSwitcher } from "./language-switcher";
 
 export function mainNav(t: Dictionary) {
   return [
-    { path: "/projects", label: t.nav.projects },
-    { path: "/services", label: t.nav.services },
-    { path: "/media", label: t.nav.media },
-    { path: "/financials", label: t.nav.financials },
-    { path: "/goals", label: t.nav.goals },
+    { path: "#build", label: t.nav.services },
+    { path: "#cases", label: t.nav.cases },
+    { path: "/articles", label: t.nav.articles },
+    { path: "/education", label: t.nav.education },
     { path: "/about", label: t.nav.about },
   ];
 }
@@ -19,11 +18,11 @@ export function mainNav(t: Dictionary) {
 export function SiteHeader({ locale, t }: { locale: Locale; t: Dictionary }) {
   const nav = mainNav(t);
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-md">
       <Container className="flex h-16 items-center justify-between gap-4">
         <Link href={`/${locale}`} className="flex items-center gap-2 font-bold tracking-widest" aria-label="BUILDERS CLUB home">
-          <span className="inline-block h-6 w-6 rounded-sm border-2 border-fg" aria-hidden />
-          BUILDERS CLUB
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent text-sm font-black text-accent-fg" aria-hidden>B</span>
+          <span className="font-display text-sm">BUILDERS CLUB</span>
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-6 text-sm lg:flex">
           {nav.map((n) => (
@@ -34,7 +33,7 @@ export function SiteHeader({ locale, t }: { locale: Locale; t: Dictionary }) {
         </nav>
         <div className="hidden items-center gap-3 lg:flex">
           <LanguageSwitcher current={locale} />
-          <ButtonLink href={`/${locale}/contact`}>{t.nav.contact}</ButtonLink>
+          <ButtonLink href={`/${locale}#contact`} className="rounded-full px-5">{t.landing.ctaPrimary}</ButtonLink>
         </div>
         <details className="relative lg:hidden">
           <summary className="flex cursor-pointer list-none items-center gap-1 rounded-card border border-line px-3 py-2 text-sm">
@@ -47,8 +46,8 @@ export function SiteHeader({ locale, t }: { locale: Locale; t: Dictionary }) {
                   {n.label}
                 </Link>
               ))}
-              <Link href={`/${locale}/contact`} className="font-medium">
-                {t.nav.contact}
+              <Link href={`/${locale}#contact`} className="font-medium text-accent">
+                {t.landing.ctaPrimary}
               </Link>
             </nav>
             <div className="mt-4 border-t border-line pt-3">

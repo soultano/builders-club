@@ -21,7 +21,7 @@ export function TimeSeriesChart({ data, xKey, series, height = 260, kind = "line
       <CartesianGrid stroke="var(--bc-line)" strokeDasharray="3 3" vertical={false} />
       <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: "var(--bc-muted)" }} tickLine={false} axisLine={{ stroke: "var(--bc-line)" }} minTickGap={16} />
       <YAxis tickFormatter={fmt} tick={{ fontSize: 11, fill: "var(--bc-muted)" }} tickLine={false} axisLine={false} width={48} />
-      <Tooltip formatter={(v) => fmt(v)} contentStyle={{ fontSize: 12, borderColor: "var(--bc-line)" }} />
+      <Tooltip formatter={(v) => fmt(v)} contentStyle={{ fontSize: 12, borderColor: "var(--bc-line)", background: "var(--bc-surface)", color: "var(--bc-fg)" }} />
       {series.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} />}
     </>
   );
@@ -58,7 +58,7 @@ export function DonutChart({ data, height = 240 }: { data: { name: string; value
           <Pie data={data} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="85%" stroke="var(--bc-bg)">
             {data.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
           </Pie>
-          <Tooltip formatter={(v) => fmt(v)} contentStyle={{ fontSize: 12 }} />
+          <Tooltip formatter={(v) => fmt(v)} contentStyle={{ fontSize: 12, borderColor: "var(--bc-line)", background: "var(--bc-surface)", color: "var(--bc-fg)" }} />
           <Legend wrapperStyle={{ fontSize: 12 }} />
         </PieChart>
       </ResponsiveContainer>

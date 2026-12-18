@@ -9,7 +9,7 @@ export function SiteFooter({ locale, t }: { locale: Locale; t: Dictionary }) {
     {
       title: t.nav.projects,
       links: [
-        [t.nav.projects, "/projects"], [t.nav.businesses, "/businesses"], [t.nav.products, "/products"],
+        [t.nav.articles, "/articles"], [t.nav.projects, "/projects"], [t.nav.businesses, "/businesses"], [t.nav.products, "/products"],
         [t.nav.education, "/education"], [t.nav.media, "/media"], [t.nav.buildInPublic, "/build-in-public"],
       ],
     },
@@ -26,7 +26,7 @@ export function SiteFooter({ locale, t }: { locale: Locale; t: Dictionary }) {
     <footer className="mt-auto border-t border-line bg-surface">
       <Container className="grid gap-10 py-12 md:grid-cols-5">
         <div className="md:col-span-2">
-          <p className="font-bold tracking-widest">BUILDERS CLUB</p>
+          <p className="font-display font-bold">BUILDERS CLUB</p>
           <p className="mt-2 max-w-sm text-sm text-muted">{t.meta.description}</p>
           <p className="mt-6 text-xs uppercase tracking-wide text-muted">{t.footer.social}</p>
           <ul className="mt-2 flex flex-wrap gap-2 text-xs">

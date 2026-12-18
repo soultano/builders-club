@@ -1,138 +1,272 @@
 import Link from "next/link";
-import { Boxes, FlaskConical, GraduationCap, Megaphone, Send, Tv } from "lucide-react";
+import {
+  ArrowRight, ArrowUpRight, Bot, BrainCircuit, Clock, Eye, Gauge, Globe, GraduationCap, LayoutTemplate, ShieldCheck, Target, Wallet,
+} from "lucide-react";
 import { resolveLocale, type LocaleParams, type SearchParams } from "@/lib/i18n/page";
 import { parsePeriod } from "@/lib/calculations/finance";
-import {
-  getLatestUsdRate, getPublicAdTeaser, getPublicArticles, getPublicFinancials, getPublicGoalsFlagged, getPublicOverview, getPublicProjects,
-} from "@/modules/analytics/public";
-import { formatCompact, formatMoney } from "@/lib/currency/convert";
-import { ButtonLink, Card, Container, DemoBadge, Placeholder, Section } from "@/components/ui/primitives";
-import { DemoNotice } from "@/components/layout/demo-notice";
+import { getLatestUsdRate, getPublicFinancials, getPublicGoalsFlagged, getPublicOverview, getPublicProjects } from "@/modules/analytics/public";
+import { ButtonLink, Container, cx } from "@/components/ui/primitives";
 import { OverviewCards } from "@/components/dashboard/overview-cards";
 import { ProjectGrid } from "@/components/projects/project-card";
 import { FinancialOverview } from "@/components/financials/financial-overview";
 import { PeriodFilter } from "@/components/financials/period-filter";
 import { GoalCard } from "@/components/goals/goal-card";
-import { ArticleList } from "@/components/public/article-list";
+import { LeadForm } from "@/components/public/forms";
+import { formLabels } from "@/components/public/form-labels";
+import { ArticleCards } from "@/components/public/knowledge-articles";
+import { knowledgeArticles } from "@/content/articles";
 
 export const dynamic = "force-dynamic";
 
+const BUILD_ICONS = [LayoutTemplate, Globe, Bot, BrainCircuit, Target, GraduationCap];
+const WHY_ICONS = [Gauge, Wallet, ShieldCheck, Eye];
+const STACK = ["Claude", "Claude Code", "MCP", "Next.js", "PostgreSQL", "Vercel", "Telegram Bot API", "Meta Ads", "GitHub"];
+
+function Kicker({ children }: { children: React.ReactNode }) {
+  return <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-accent">{children}</p>;
+}
+
+function Block({ id, kicker, title, intro, action, children, className }: { id?: string; kicker?: string; title: string; intro?: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  return (
+    <section id={id} className={cx("scroll-mt-20 py-20 sm:py-28", className)}>
+      <Container>
+        <div className="mb-12 flex flex-wrap items-end justify-between gap-6">
+          <div className="max-w-3xl">
+            {kicker && <Kicker>{kicker}</Kicker>}
+            <h2 className="font-display text-3xl font-semibold sm:text-5xl">{title}</h2>
+            {intro && <p className="mt-4 text-lg text-muted">{intro}</p>}
+          </div>
+          {action}
+        </div>
+        {children}
+      </Container>
+    </section>
+  );
+}
+
 export default async function HomePage({ params, searchParams }: LocaleParams & SearchParams) {
   const { locale, t } = await resolveLocale(params);
+  const L = t.landing;
   const period = parsePeriod((await searchParams).period, "12m");
-  const [overview, featured, fin, goals, articles, ads, usd] = await Promise.all([
+  const [overview, featured, fin, goals, usd] = await Promise.all([
     getPublicOverview(),
     getPublicProjects({ featured: true, take: 6 }),
     getPublicFinancials(period),
     getPublicGoalsFlagged(),
-    getPublicArticles({ take: 3 }),
-    getPublicAdTeaser(4),
     getLatestUsdRate(),
   ]);
-  const anyDemo = overview.isDemoData || fin.isDemo || featured.some((p) => p.isDemo) || goals.some((g) => g.isDemo) || articles.some((a) => a.isDemo);
-  const ecosystem = [
-    { key: "digitalProducts", icon: Boxes, href: "/products" },
-    { key: "telegram", icon: Send, href: "/projects" },
-    { key: "media", icon: Tv, href: "/media" },
-    { key: "agency", icon: Megaphone, href: "/services" },
-    { key: "education", icon: GraduationCap, href: "/education" },
-    { key: "experiments", icon: FlaskConical, href: "/projects" },
-  ] as const;
+  const realProjects = featured.filter((p) => !p.isDemo);
 
   return (
     <>
-      <DemoNotice show={anyDemo} text={t.common.demoNotice} label={t.common.demo} />
-
-      {/* 2. Hero */}
-      <section className="py-16 sm:py-24">
-        <Container className="grid items-center gap-10 lg:grid-cols-[3fr_2fr]">
+      {/* 1. Hero — the vibe */}
+      <section className="relative overflow-hidden">
+        <div className="brand-glow pointer-events-none absolute inset-0" aria-hidden />
+        <div className="brand-grid pointer-events-none absolute inset-0" aria-hidden />
+        <Container className="relative grid items-center gap-12 py-20 sm:py-28 lg:grid-cols-[1.15fr_1fr]">
           <div>
-            <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">{t.home.heroTitle}</h1>
-            <p className="mt-6 max-w-2xl text-lg text-muted">{t.home.heroSubtitle}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href={`/${locale}/projects`}>{t.home.ctaExplore}</ButtonLink>
-              <ButtonLink href={`/${locale}/contact`} variant="secondary">
-                {t.home.ctaWork}
+            <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/60 px-3 py-1 text-xs font-medium text-muted">
+              <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden /> {L.heroKicker}
+            </p>
+            <h1 className="font-display mt-6 text-4xl font-bold leading-[1.05] sm:text-6xl xl:text-7xl">
+              {L.heroTitle} <span className="text-gradient">{L.heroTitleAccent}</span>
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">{L.heroSubtitle}</p>
+            <div className="mt-10 flex flex-wrap gap-3">
+              <ButtonLink href="#contact" className="rounded-full px-6 py-3 text-base">
+                {L.ctaPrimary} <ArrowRight size={18} aria-hidden />
+              </ButtonLink>
+              <ButtonLink href="#build" variant="secondary" className="rounded-full px-6 py-3 text-base">
+                {L.ctaSecondary}
               </ButtonLink>
             </div>
           </div>
-          <Placeholder label="hero visual — to be designed" className="aspect-[4/3] w-full" />
+          {/* agent terminal */}
+          <div className="rounded-card border border-line bg-surface/80 shadow-2xl shadow-black/40 backdrop-blur">
+            <div className="flex items-center gap-1.5 border-b border-line px-4 py-3" aria-hidden>
+              <span className="h-3 w-3 rounded-full bg-surface-2" />
+              <span className="h-3 w-3 rounded-full bg-surface-2" />
+              <span className="h-3 w-3 rounded-full bg-accent/80" />
+              <span className="ml-3 font-mono text-xs text-muted">claude-code — builders-club</span>
+            </div>
+            <ol className="space-y-3 p-5 font-mono text-[13px] leading-relaxed sm:text-sm">
+              {L.terminal.map((line, i) => (
+                <li
+                  key={i}
+                  className={cx(
+                    i === 0 && "text-fg",
+                    i > 0 && i < L.terminal.length - 1 && "text-muted",
+                    i === L.terminal.length - 1 && "caret font-semibold text-positive",
+                  )}
+                >
+                  {line}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </Container>
+
+        {/* stack marquee */}
+        <div className="relative border-y border-line bg-surface/40 py-4">
+          <p className="sr-only">{L.stackLabel}</p>
+          <div className="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+            <div className="marquee-track flex w-max gap-12 pr-12 text-sm font-medium uppercase tracking-widest text-muted" aria-hidden>
+              {[...STACK, ...STACK].map((s, i) => (
+                <span key={i} className="flex items-center gap-12 whitespace-nowrap">
+                  {s} <span className="text-accent">✦</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. What we build + timing */}
+      <Block id="build" kicker={t.nav.services} title={L.buildTitle} intro={L.buildIntro}>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {L.build.map((b, i) => {
+            const Icon = BUILD_ICONS[i] ?? Bot;
+            return (
+              <div key={b.title} className="group flex flex-col rounded-card border border-line bg-surface p-6 transition-colors hover:border-accent/60">
+                <div className="flex items-start justify-between gap-4">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-2 text-accent">
+                    <Icon size={22} aria-hidden />
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-xs font-semibold text-accent">
+                    <Clock size={13} aria-hidden /> {b.time}
+                  </span>
+                </div>
+                <h3 className="mt-6 text-xl font-semibold">{b.title}</h3>
+                <p className="mt-2 text-muted">{b.text}</p>
+              </div>
+            );
+          })}
+        </div>
+      </Block>
+
+      {/* 3. Process */}
+      <Block kicker="01 → 04" title={L.processTitle} className="border-t border-line bg-surface/30">
+        <ol className="grid gap-6 md:grid-cols-4">
+          {L.process.map((s, i) => (
+            <li key={s.title} className="relative">
+              <span className="font-display text-5xl font-bold text-accent/30">{String(i + 1).padStart(2, "0")}</span>
+              <h3 className="mt-3 text-lg font-semibold">{s.title}</h3>
+              <p className="mt-2 text-muted">{s.text}</p>
+            </li>
+          ))}
+        </ol>
+      </Block>
+
+      {/* 4. Why agents */}
+      <Block title={L.whyTitle} className="border-t border-line">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {L.why.map((w, i) => {
+            const Icon = WHY_ICONS[i] ?? Eye;
+            return (
+              <div key={w.title} className="rounded-card border border-line p-6">
+                <Icon size={24} className="text-accent" aria-hidden />
+                <h3 className="mt-4 text-lg font-semibold">{w.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted">{w.text}</p>
+              </div>
+            );
+          })}
+        </div>
+      </Block>
+
+      {/* 5. Cases */}
+      <Block id="cases" kicker={t.nav.cases} title={L.casesTitle} intro={L.casesIntro} className="border-t border-line">
+        <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+          <div className="relative overflow-hidden rounded-card border border-line bg-surface p-8">
+            <div className="brand-glow pointer-events-none absolute inset-0 opacity-70" aria-hidden />
+            <div className="relative">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-xs font-semibold text-accent">
+                <Clock size={13} aria-hidden /> {L.siteCase.time}
+              </span>
+              <h3 className="font-display mt-6 text-2xl font-semibold sm:text-3xl">{L.siteCase.title}</h3>
+              <p className="mt-4 max-w-2xl leading-relaxed text-muted">{L.siteCase.text}</p>
+              <ul className="mt-6 flex flex-wrap gap-2">
+                {L.siteCase.tags.map((tag) => (
+                  <li key={tag} className="rounded-full border border-line px-3 py-1 text-xs text-muted">{tag}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <div className="flex flex-col justify-between gap-6 rounded-card border border-dashed border-line p-8">
+            <p className="text-muted">{L.casesMore}</p>
+            <ButtonLink href="#contact" className="self-start rounded-full px-5 py-2.5">
+              {L.ctaPrimary} <ArrowRight size={16} aria-hidden />
+            </ButtonLink>
+          </div>
+        </div>
+        {realProjects.length > 0 && (
+          <div className="mt-6">
+            <ProjectGrid projects={realProjects} locale={locale} t={t} currency={fin.currency} />
+          </div>
+        )}
+      </Block>
+
+      {/* 6. Articles */}
+      <Block
+        id="articles"
+        kicker={t.nav.articles}
+        title={L.articlesTitle}
+        intro={L.articlesIntro}
+        className="border-t border-line"
+        action={
+          <Link href={`/${locale}/articles`} className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">
+            {L.allArticles} <ArrowUpRight size={16} aria-hidden />
+          </Link>
+        }
+      >
+        <ArticleCards articles={knowledgeArticles.slice(0, 3)} locale={locale} readingLabel={t.articles.readingTime} />
+      </Block>
+
+      {/* 7. Contact CTA */}
+      <section id="contact" className="relative scroll-mt-20 overflow-hidden border-t border-line py-20 sm:py-28">
+        <div className="brand-glow pointer-events-none absolute inset-0" aria-hidden />
+        <Container className="relative grid gap-12 lg:grid-cols-[1fr_1.2fr]">
+          <div>
+            <h2 className="font-display text-3xl font-semibold sm:text-5xl">{L.ctaTitle}</h2>
+            <p className="mt-4 max-w-md text-lg text-muted">{L.ctaText}</p>
+          </div>
+          <LeadForm kind="contact" labels={{ ...formLabels(t), submit: L.ctaButton }} locale={locale} />
         </Container>
       </section>
 
-      {/* 3. Live ecosystem overview */}
-      <Section id="overview" title={t.home.overviewTitle}>
-        <OverviewCards cards={overview.cards} isDemo={overview.isDemoData} locale={locale} t={t} />
-      </Section>
-
-      {/* 4. Our ecosystem */}
-      <Section id="ecosystem" title={t.home.ecosystemTitle}>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {ecosystem.map(({ key, icon: Icon, href }) => (
-            <Link key={key} href={`/${locale}${href}`} className="group">
-              <Card className="flex h-full items-center gap-4 group-hover:bg-surface">
-                <Icon size={28} aria-hidden />
-                <span className="font-medium">{t.home.ecosystem[key]}</span>
-              </Card>
+      {/* 8. Open numbers — finances & goals, deliberately at the bottom */}
+      <section id="open" className="scroll-mt-20 border-t border-line bg-surface/30 py-16 sm:py-20">
+        <Container>
+          <div className="mb-8 max-w-3xl">
+            <Kicker>Build in public</Kicker>
+            <h2 className="font-display text-2xl font-semibold sm:text-3xl">{L.openTitle}</h2>
+            <p className="mt-3 text-muted">{L.openIntro}</p>
+          </div>
+          <OverviewCards cards={overview.cards} isDemo={overview.isDemoData} locale={locale} t={t} />
+          <div className="mt-12">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+              <h3 className="text-xl font-semibold">{t.home.financialTitle}</h3>
+              <PeriodFilter current={period} basePath={`/${locale}`} t={t} anchor="open" />
+            </div>
+            <FinancialOverview fin={fin} locale={locale} t={t} />
+            <Link href={`/${locale}/financials`} className="mt-4 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
+              {L.openFinancials} <ArrowUpRight size={14} aria-hidden />
             </Link>
-          ))}
-        </div>
-      </Section>
-
-      {/* 5. Featured projects */}
-      <Section id="featured" title={t.home.featuredTitle} action={<ButtonLink href={`/${locale}/projects`} variant="secondary">{t.nav.projects} →</ButtonLink>}>
-        <ProjectGrid projects={featured} locale={locale} t={t} currency={fin.currency} />
-      </Section>
-
-      {/* 6. Financial overview */}
-      <Section id="financials" title={t.home.financialTitle} action={<PeriodFilter current={period} basePath={`/${locale}`} t={t} anchor="financials" />}>
-        <FinancialOverview fin={fin} locale={locale} t={t} />
-        <p className="mt-4 text-sm">
-          <Link href={`/${locale}/financials`} className="underline-offset-4 hover:underline">{t.pages.financials.title} →</Link>
-        </p>
-      </Section>
-
-      {/* 7. Public goals */}
-      <Section id="goals" title={t.home.goalsTitle}>
-        <div className="grid gap-4 lg:grid-cols-3">
-          {goals.map((g) => (
-            <GoalCard key={g.slug} g={g} locale={locale} t={t} usd={usd} />
-          ))}
-        </div>
-      </Section>
-
-      {/* 8. Build in public */}
-      <Section id="build" title={t.home.buildTitle} action={<ButtonLink href={`/${locale}/build-in-public`} variant="secondary">{t.common.readMore} →</ButtonLink>}>
-        <ArticleList articles={articles} locale={locale} t={t} />
-      </Section>
-
-      {/* 9. Advertising & partnership */}
-      <Section id="advertising" title={t.home.adsTitle} intro={t.home.adsText}>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {ads.map((a) => (
-            <Card key={a.id} demo={a.isDemo} className="flex flex-col gap-1 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs uppercase text-muted">{a.platform}</span>
-                {a.isDemo && <DemoBadge label={t.common.demo} />}
+          </div>
+          {goals.length > 0 && (
+            <div className="mt-12">
+              <h3 className="mb-6 text-xl font-semibold">{t.home.goalsTitle}</h3>
+              <div className="grid gap-4 lg:grid-cols-3">
+                {goals.map((g) => (
+                  <GoalCard key={g.slug} g={g} locale={locale} t={t} usd={usd} />
+                ))}
               </div>
-              <span className="font-medium">{a.title}</span>
-              <span className="text-muted">{a.channel}</span>
-              <span className="text-xs text-muted">{t.common.audience}: {a.audience !== null ? formatCompact(a.audience, locale) : t.common.notDisclosed}</span>
-              <span className="mt-2 font-semibold">{a.price !== null && a.currency ? formatMoney(a.price, a.currency, locale) : t.common.onRequest}</span>
-            </Card>
-          ))}
-        </div>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <ButtonLink href={`/${locale}/advertising`}>{t.nav.advertising}</ButtonLink>
-          <ButtonLink href={`/${locale}/partnership`} variant="secondary">{t.nav.partnership}</ButtonLink>
-          <ButtonLink href={`/${locale}/services`} variant="secondary">{t.nav.services}</ButtonLink>
-        </div>
-      </Section>
-
-      {/* 10. Support */}
-      <Section id="support" title={t.home.supportTitle} intro={t.home.supportText}>
-        <ButtonLink href={`/${locale}/support`}>{t.nav.support}</ButtonLink>
-      </Section>
+              <Link href={`/${locale}/goals`} className="mt-4 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
+                {L.openGoals} <ArrowUpRight size={14} aria-hidden />
+              </Link>
+            </div>
+          )}
+        </Container>
+      </section>
     </>
   );
 }
