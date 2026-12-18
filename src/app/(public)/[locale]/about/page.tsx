@@ -17,11 +17,11 @@ export default async function AboutPage({ params }: LocaleParams) {
       <Section>
         <p className="mb-10 text-2xl font-semibold">{t.pages.about.positioning}</p>
         <div className="grid gap-6 md:grid-cols-2">
-          {["Takhir", "Kebl"].map((name) => (
+          {["Soul", "Kebl"].map((name) => (
             <Card key={name} className="flex flex-col gap-4">
               <Placeholder label="portrait — later" className="aspect-[4/3]" />
               <h2 className="text-xl font-semibold">{name}</h2>
-              <p className="text-sm text-muted">Co-founder, BUILDERS CLUB. Bio placeholder — role, focus areas, links.</p>
+              <p className="text-sm text-muted">Co-founder, BUILDERS CLUB.</p>
             </Card>
           ))}
         </div>

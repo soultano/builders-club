@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/database/client";
 import { rateLimit } from "@/lib/auth/rate-limit";
+import { notifyLead } from "@/lib/notify/telegram";
 
 export type FormState = { status: "idle" | "ok" | "error"; code?: "rate_limited" | "invalid" | "contact_required" | "server"; fieldErrors?: Record<string, string>; trackingCode?: string };
 
@@ -69,6 +70,9 @@ async function createLead(source: string, form: FormData): Promise<FormState> {
         locale: d.locale,
       },
     });
+    await notifyLead(source === "partnership" ? "Partnership request" : "New lead — claudebro.uz", {
+      Name: d.name, Company: d.company, Phone: d.phone, Telegram: d.telegram, Email: d.email, Topic: d.topic, Language: d.locale, Message: d.message,
+    });
     return { status: "ok" };
   } catch {
     return { status: "error", code: "server" };
@@ -110,6 +114,10 @@ export async function submitAdvertisingInquiry(_prev: FormState, form: FormData)
       },
     });
     await db.orderStatusHistory.create({ data: { advertisingOrderId: order.id, toStatus: "INQUIRY", note: "Submitted via public website" } });
+    await notifyLead(`Ad inquiry ${trackingCode}`, {
+      Name: d.name, Company: d.company, Phone: d.phone, Telegram: d.telegram, Email: d.email, Quantity: d.quantity,
+      Budget: d.budget !== undefined ? `${d.budget} ${d.currency}` : undefined, Message: d.message,
+    });
     return { status: "ok", trackingCode };
   } catch {
     return { status: "error", code: "server" };

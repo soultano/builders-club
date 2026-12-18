@@ -55,7 +55,7 @@ export function SiteFooter({ locale, t }: { locale: Locale; t: Dictionary }) {
         ))}
       </Container>
       <Container className="border-t border-line py-4 text-xs text-muted">
-        © {new Date().getFullYear()} BUILDERS CLUB — Takhir & Kebl. {t.footer.rights}
+        © {new Date().getFullYear()} BUILDERS CLUB — Soul & Kebl. {t.footer.rights}
       </Container>
     </footer>
   );

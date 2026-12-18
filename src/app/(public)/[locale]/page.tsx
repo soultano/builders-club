@@ -106,6 +106,19 @@ export default async function HomePage({ params, searchParams }: LocaleParams & 
           </div>
         </Container>
 
+        {/* proof */}
+        <Container className="relative pb-16">
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line lg:grid-cols-4">
+            {L.proof.map((x) => (
+              <div key={x.label} className="bg-bg p-6">
+                <dt className="sr-only">{x.label}</dt>
+                <dd className="font-display text-2xl font-bold text-accent sm:text-3xl">{x.value}</dd>
+                <dd className="mt-2 text-sm text-muted">{x.label}</dd>
+              </div>
+            ))}
+          </dl>
+        </Container>
+
         {/* stack marquee */}
         <div className="relative border-y border-line bg-surface/40 py-4">
           <p className="sr-only">{L.stackLabel}</p>
@@ -138,6 +151,7 @@ export default async function HomePage({ params, searchParams }: LocaleParams & 
                 </div>
                 <h3 className="mt-6 text-xl font-semibold">{b.title}</h3>
                 <p className="mt-2 text-muted">{b.text}</p>
+                <p className="mt-auto pt-6 text-sm font-semibold">{L.priceFrom}</p>
               </div>
             );
           })}
@@ -173,6 +187,19 @@ export default async function HomePage({ params, searchParams }: LocaleParams & 
         </div>
       </Block>
 
+      {/* 4b. Training */}
+      <Block id="training" kicker={t.nav.education} title={L.trainingTitle} intro={L.trainingIntro} className="border-t border-line bg-surface/30">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {L.training.map((x) => (
+            <div key={x.title} className="rounded-card border border-line bg-bg p-6">
+              <GraduationCap size={22} className="text-accent" aria-hidden />
+              <h3 className="mt-4 text-lg font-semibold">{x.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{x.text}</p>
+            </div>
+          ))}
+        </div>
+      </Block>
+
       {/* 5. Cases */}
       <Block id="cases" kicker={t.nav.cases} title={L.casesTitle} intro={L.casesIntro} className="border-t border-line">
         <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
@@ -191,13 +218,13 @@ export default async function HomePage({ params, searchParams }: LocaleParams & 
               </ul>
             </div>
           </div>
-          <div className="flex flex-col justify-between gap-6 rounded-card border border-dashed border-line p-8">
-            <p className="text-muted">{L.casesMore}</p>
-            <ButtonLink href="#contact" className="self-start rounded-full px-5 py-2.5">
-              {L.ctaPrimary} <ArrowRight size={16} aria-hidden />
-            </ButtonLink>
+          <div className="flex flex-col rounded-card border border-line bg-surface p-8">
+            <span className="self-start rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-xs font-semibold text-accent">{L.mainCase.time}</span>
+            <h3 className="font-display mt-6 text-2xl font-semibold">{L.mainCase.title}</h3>
+            <p className="mt-4 leading-relaxed text-muted">{L.mainCase.text}</p>
           </div>
         </div>
+        <p className="mt-6 text-sm text-muted">{L.casesMore}</p>
         {realProjects.length > 0 && (
           <div className="mt-6">
             <ProjectGrid projects={realProjects} locale={locale} t={t} currency={fin.currency} />
@@ -228,6 +255,14 @@ export default async function HomePage({ params, searchParams }: LocaleParams & 
           <div>
             <h2 className="font-display text-3xl font-semibold sm:text-5xl">{L.ctaTitle}</h2>
             <p className="mt-4 max-w-md text-lg text-muted">{L.ctaText}</p>
+            <h3 className="mt-10 text-sm font-semibold uppercase tracking-[0.2em] text-accent">{L.termsTitle}</h3>
+            <ul className="mt-4 space-y-2">
+              {L.terms.map((x) => (
+                <li key={x} className="flex gap-3 text-muted">
+                  <span className="text-accent" aria-hidden>✦</span> {x}
+                </li>
+              ))}
+            </ul>
           </div>
           <LeadForm kind="contact" labels={{ ...formLabels(t), submit: L.ctaButton }} locale={locale} />
         </Container>

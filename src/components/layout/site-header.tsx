@@ -10,7 +10,7 @@ export function mainNav(t: Dictionary) {
     { path: "#build", label: t.nav.services },
     { path: "#cases", label: t.nav.cases },
     { path: "/articles", label: t.nav.articles },
-    { path: "/education", label: t.nav.education },
+    { path: "#training", label: t.nav.education },
     { path: "/about", label: t.nav.about },
   ];
 }
