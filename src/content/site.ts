@@ -15,7 +15,7 @@ export const SITE = {
   /** Card for the holiday offer prepayment. */
   card: { number: "9860 3966 0110 0102", holder: "Taxir U" } as { number: string; holder: string } | null,
   /** Bot that receives payment screenshots; falls back to `telegram` while unset. */
-  payBot: null as string | null,
+  payBot: "Claudebrouz_bot" as string | null,
   offerPriceUzs: 500_000,
 };
 

@@ -199,7 +199,7 @@ export default async function HomePage({ params }: LocaleParams) {
             )}
             <p className="mt-5">{L.offerPay}</p>
             <a
-              href={`https://t.me/${SITE.payBot ?? SITE.telegram}`}
+              href={SITE.payBot ? `https://t.me/${SITE.payBot}?start=pay` : `https://t.me/${SITE.telegram}`}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-5 inline-flex items-center gap-2 rounded-full bg-fg px-6 py-3 font-semibold text-bg hover:opacity-90"
