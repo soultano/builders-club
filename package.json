@@ -20,7 +20,8 @@
     "jobs:aggregate": "tsx --conditions=react-server src/jobs/aggregate.ts",
     "jobs:sync": "tsx --conditions=react-server src/jobs/sync.ts",
     "postinstall": "prisma generate",
-    "deploy": "bash scripts/deploy-prod.sh"
+    "deploy": "bash scripts/deploy-prod.sh",
+    "bot:setup": "node scripts/telegram-bot-setup.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
