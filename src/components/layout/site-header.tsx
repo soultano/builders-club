@@ -7,10 +7,10 @@ import { LanguageSwitcher } from "./language-switcher";
 
 export function mainNav(t: Dictionary) {
   return [
-    { path: "#build", label: t.nav.services },
+    { path: "#how", label: t.landing.ctaSecondary },
+    { path: "#prices", label: t.nav.services },
     { path: "#cases", label: t.nav.cases },
     { path: "/articles", label: t.nav.articles },
-    { path: "#training", label: t.nav.education },
     { path: "/about", label: t.nav.about },
   ];
 }
