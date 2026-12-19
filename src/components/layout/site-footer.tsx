@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/get-dictionary";
 import { Container } from "@/components/ui/primitives";
+import { FOUNDERS, SITE } from "@/content/site";
 
 export function SiteFooter({ locale, t }: { locale: Locale; t: Dictionary }) {
   const l = (p: string) => `/${locale}${p}`;
@@ -29,15 +30,27 @@ export function SiteFooter({ locale, t }: { locale: Locale; t: Dictionary }) {
           <p className="font-display font-bold">BUILDERS CLUB</p>
           <p className="mt-2 max-w-sm text-sm text-muted">{t.meta.description}</p>
           <p className="mt-6 text-xs uppercase tracking-wide text-muted">{t.footer.social}</p>
-          <ul className="mt-2 flex flex-wrap gap-2 text-xs">
-            {["Telegram", "YouTube", "Instagram", "TikTok", "GitHub"].map((s) => (
-              <li key={s} className="rounded border border-dashed border-line px-2 py-1 text-muted" title="Link to be configured">
-                {s}
+          <ul className="mt-2 space-y-1 text-sm">
+            {FOUNDERS.map((f) => (
+              <li key={f.name}>
+                <span className="font-medium">{f.name}: </span>
+                {f.socials.map((s, i) => (
+                  <span key={s.href}>
+                    {i > 0 && <span className="text-muted"> · </span>}
+                    <a href={s.href} target="_blank" rel="noopener noreferrer" className="text-muted hover:text-fg">
+                      {s.network === "Web" ? s.label : `${s.network} ${s.label}`}
+                    </a>
+                  </span>
+                ))}
               </li>
             ))}
           </ul>
           <p className="mt-6 text-xs uppercase tracking-wide text-muted">{t.footer.business}</p>
-          <p className="mt-2 text-sm text-muted">hello@builders.club · +998 __ ___ __ __ · Tashkent</p>
+          <p className="mt-2 text-sm text-muted">
+            <a href={`https://t.me/${SITE.telegram}`} target="_blank" rel="noopener noreferrer" className="hover:text-fg">Telegram @{SITE.telegram}</a>
+            {SITE.phone && <> · <a href={`tel:${SITE.phone.replace(/\s/g, "")}`} className="hover:text-fg">{SITE.phone}</a></>}
+            {" · Tashkent"}
+          </p>
         </div>
         {cols.map((c) => (
           <div key={c.title}>

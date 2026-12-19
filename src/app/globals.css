@@ -129,6 +129,27 @@ body {
   color: var(--bc-accent);
   animation: bc-blink 1s steps(1) infinite;
 }
+/* piggy bank: money falling into the slot */
+@keyframes bc-drop {
+  0% { transform: translateY(-80px) rotate(-12deg); opacity: 0; }
+  15% { opacity: 1; }
+  75% { transform: translateY(0) rotate(6deg); opacity: 1; }
+  100% { transform: translateY(18px) rotate(6deg); opacity: 0; }
+}
+@keyframes bc-pulse {
+  0%, 15%, 45%, 100% { transform: scale(1); }
+  25% { transform: scale(1.03, 0.98); }
+}
+.piggy-drop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bc-drop 2.4s cubic-bezier(0.5, 0, 0.75, 0) infinite both;
+}
+.piggy-body {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: bc-pulse 0.8s ease-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
-  .marquee-track, .caret::after { animation: none; }
+  .marquee-track, .caret::after, .piggy-drop, .piggy-body { animation: none; }
 }

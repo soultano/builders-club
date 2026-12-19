@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Mail, MapPin, Send } from "lucide-react";
+import { MapPin, Phone, Send } from "lucide-react";
+import { SITE } from "@/content/site";
 import { resolveLocale, type LocaleParams } from "@/lib/i18n/page";
 import { Card, PageHeader, Section } from "@/components/ui/primitives";
 import { LeadForm } from "@/components/public/forms";
@@ -21,8 +22,8 @@ export default async function ContactPage({ params }: LocaleParams) {
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <LeadForm kind="contact" labels={formLabels(t)} locale={locale} />
           <Card className="space-y-3 text-sm">
-            <p className="flex items-center gap-2"><Mail size={16} aria-hidden /> hello@builders.club</p>
-            <p className="flex items-center gap-2"><Send size={16} aria-hidden /> @builders_club (placeholder)</p>
+            <a href={`https://t.me/${SITE.telegram}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-accent"><Send size={16} aria-hidden /> @{SITE.telegram}</a>
+            {SITE.phone && <a href={`tel:${SITE.phone.replace(/\s/g, "")}`} className="flex items-center gap-2 hover:text-accent"><Phone size={16} aria-hidden /> {SITE.phone}</a>}
             <p className="flex items-center gap-2"><MapPin size={16} aria-hidden /> Tashkent, Uzbekistan</p>
           </Card>
         </div>
