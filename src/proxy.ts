@@ -40,5 +40,5 @@ function preferredLocale(req: NextRequest): string {
 }
 
 export const config = {
-  matcher: ["/((?!api|login|_next|favicon.ico|robots.txt|sitemap.xml|.*\\.[\\w]+$).*)"],
+  matcher: ["/((?!api|login|nardy|_next|favicon.ico|robots.txt|sitemap.xml|.*\\.[\\w]+$).*)"],
 };

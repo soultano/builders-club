@@ -1,0 +1,438 @@
+import "server-only";
+import { randomInt } from "node:crypto";
+import { db } from "@/lib/database/client";
+import type { NardyGame, NardyPlayer, Prisma } from "@/generated/prisma/client";
+import { applyTurn, legalTurns, newGame, other, type Color, type NardyState, type Step } from "./engine";
+import { chooseTurn, type BotLevel } from "./bot";
+import { BOT_RATING, eloGain, leagueOf, normalizeCity, REFERRAL_BONUS, TURN_SECONDS, COUNTRIES, UZ_CITIES } from "./meta";
+import type { InitUser } from "./auth";
+import { notifyInviteAccepted, notifyReferralBonus } from "./telegram";
+
+export class NardyError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+  ) {
+    super(code);
+  }
+}
+
+type GameState = NardyState & { timeouts: [number, number] };
+export type TurnEvent = { color: Color; dice: [number, number]; steps: Step[]; auto?: boolean };
+
+const roll = (): [number, number] => [randomInt(1, 7), randomInt(1, 7)];
+const WAIT_MINUTES = 10;
+const MATCH_MINUTES = 3;
+
+// ───────────────────────────── players ─────────────────────────────
+
+export async function upsertPlayer(u: InitUser): Promise<NardyPlayer> {
+  const firstName = [u.first_name, u.last_name].filter(Boolean).join(" ").slice(0, 64) || u.username || "Player";
+  const data = {
+    username: u.username ?? null,
+    firstName,
+    lang: u.language_code ?? null,
+    ...(u.photo_url ? { photoUrl: u.photo_url } : {}),
+    lastSeenAt: new Date(),
+  };
+  return db.nardyPlayer.upsert({ where: { tgId: BigInt(u.id) }, create: { tgId: BigInt(u.id), ...data }, update: data });
+}
+
+/** Record who invited a brand-new player (from bot /start payload). */
+export async function attachReferrer(player: NardyPlayer, payload: string | null) {
+  if (!payload || player.referredById || player.games > 0) return;
+  let inviterId: string | null = null;
+  const r = /^r_(\d{1,20})$/.exec(payload);
+  const g = /^g_([A-Z0-9]{6})$/.exec(payload);
+  if (r) {
+    const inv = await db.nardyPlayer.findUnique({ where: { tgId: BigInt(r[1]) }, select: { id: true } });
+    inviterId = inv?.id ?? null;
+  } else if (g) {
+    const game = await db.nardyGame.findUnique({ where: { code: g[1] }, select: { whiteId: true } });
+    inviterId = game?.whiteId ?? null;
+  }
+  if (!inviterId || inviterId === player.id) return;
+  await db.nardyPlayer.update({ where: { id: player.id }, data: { referredById: inviterId } });
+}
+
+export function publicPlayer(p: NardyPlayer) {
+  const lg = leagueOf(p.rating);
+  return {
+    id: p.id,
+    name: p.firstName,
+    username: p.username,
+    photoUrl: p.photoUrl,
+    rating: p.rating,
+    league: lg.key,
+    city: p.city,
+    country: p.country,
+    games: p.games,
+    wins: p.wins,
+    losses: p.losses,
+    streak: p.streak,
+  };
+}
+
+const ranked = { games: { gt: 0 } } satisfies Prisma.NardyPlayerWhereInput;
+
+async function rankOf(p: NardyPlayer, where: Prisma.NardyPlayerWhereInput) {
+  if (p.games === 0) return null;
+  const above = await db.nardyPlayer.count({ where: { ...where, ...ranked, rating: { gt: p.rating } } });
+  return above + 1;
+}
+
+export async function profile(p: NardyPlayer) {
+  const [world, country, city, referrals, active] = await Promise.all([
+    rankOf(p, {}),
+    p.country ? rankOf(p, { country: p.country }) : null,
+    p.city ? rankOf(p, { city: p.city }) : null,
+    db.nardyPlayer.count({ where: { referredById: p.id } }),
+    activeGame(p),
+  ]);
+  return {
+    me: { ...publicPlayer(p), tgId: p.tgId.toString() },
+    ranks: { world, country, city },
+    referrals,
+    activeGameId: active?.id ?? null,
+  };
+}
+
+export async function setLocation(p: NardyPlayer, country: string, cityInput: string) {
+  if (!COUNTRIES.some((c) => c.key === country)) throw new NardyError(422, "bad_country");
+  let city: string | null;
+  if (country === "UZ" && UZ_CITIES.some((c) => c.key === cityInput)) city = cityInput;
+  else city = normalizeCity(cityInput);
+  if (!city) throw new NardyError(422, "bad_city");
+  return db.nardyPlayer.update({ where: { id: p.id }, data: { country, city } });
+}
+
+export async function leaderboard(p: NardyPlayer, scope: "world" | "country" | "city") {
+  const where: Prisma.NardyPlayerWhereInput =
+    scope === "city" && p.city ? { city: p.city } : scope === "country" && p.country ? { country: p.country } : {};
+  const top = await db.nardyPlayer.findMany({
+    where: { ...where, ...ranked },
+    orderBy: [{ rating: "desc" }, { wins: "desc" }, { createdAt: "asc" }],
+    take: 50,
+  });
+  return {
+    scope,
+    rows: top.map((x, i) => ({ place: i + 1, ...publicPlayer(x), isMe: x.id === p.id })),
+    myPlace: await rankOf(p, where),
+  };
+}
+
+// ───────────────────────────── games ─────────────────────────────
+
+async function activeGame(p: NardyPlayer) {
+  const g = await db.nardyGame.findFirst({
+    where: { status: { in: ["waiting", "active"] }, OR: [{ whiteId: p.id }, { blackId: p.id }] },
+    orderBy: { createdAt: "desc" },
+  });
+  if (g && g.status === "waiting" && Date.now() - g.createdAt.getTime() > WAIT_MINUTES * 60_000) {
+    await db.nardyGame.updateMany({ where: { id: g.id, status: "waiting" }, data: { status: "cancelled" } });
+    return null;
+  }
+  return g;
+}
+
+function placeholderState(): GameState {
+  return { ...newGame(0, [1, 1]), dice: null, timeouts: [0, 0] };
+}
+
+/** Roll for the side to move; auto-pass when it cannot move; play the bot's turns. */
+function advance(state: GameState, botColor: Color | null, level: BotLevel): { state: GameState; events: TurnEvent[] } {
+  const events: TurnEvent[] = [];
+  let s = state;
+  for (let i = 0; i < 40 && s.winner === null; i++) {
+    if (!s.dice) s = { ...s, dice: roll() };
+    const legal = legalTurns(s);
+    const dice = s.dice as [number, number];
+    const isBot = botColor !== null && s.turn === botColor;
+    if (legal.length === 1 && legal[0].length === 0) {
+      events.push({ color: s.turn, dice, steps: [] });
+      s = { ...applyTurn(s, [], legal), timeouts: s.timeouts };
+      continue;
+    }
+    if (!isBot) break;
+    const steps = chooseTurn(s, level, Math.random, legal);
+    events.push({ color: s.turn, dice, steps });
+    s = { ...applyTurn(s, steps, legal), timeouts: s.timeouts };
+  }
+  return { state: s, events };
+}
+
+function myColor(g: NardyGame, p: NardyPlayer): Color | null {
+  if (g.whiteId === p.id) return 0;
+  if (g.blackId === p.id) return 1;
+  return null;
+}
+
+export async function startBotGame(p: NardyPlayer, level: BotLevel) {
+  const cur = await activeGame(p);
+  if (cur?.status === "active") return cur.id;
+  if (cur?.status === "waiting") await db.nardyGame.update({ where: { id: cur.id }, data: { status: "cancelled" } });
+  const human: Color = randomInt(0, 2) as Color;
+  const starter: Color = randomInt(0, 2) as Color;
+  const { state, events } = advance({ ...newGame(starter, roll()), timeouts: [0, 0] }, other(human), level);
+  const g = await db.nardyGame.create({
+    data: {
+      mode: "bot",
+      botLevel: level,
+      status: "active",
+      whiteId: human === 0 ? p.id : null,
+      blackId: human === 1 ? p.id : null,
+      state: state as unknown as Prisma.InputJsonValue,
+      events: events as unknown as Prisma.InputJsonValue,
+      turnStartedAt: new Date(),
+    },
+  });
+  return g.id;
+}
+
+function code6() {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let s = "";
+  for (let i = 0; i < 6; i++) s += abc[randomInt(0, abc.length)];
+  return s;
+}
+
+export async function createInvite(p: NardyPlayer) {
+  const cur = await activeGame(p);
+  if (cur?.status === "active") throw new NardyError(409, "in_game");
+  if (cur?.status === "waiting" && cur.code && !cur.isPublic) return { id: cur.id, code: cur.code };
+  if (cur) await db.nardyGame.update({ where: { id: cur.id }, data: { status: "cancelled" } });
+  const g = await db.nardyGame.create({
+    data: { mode: "pvp", status: "waiting", code: code6(), isPublic: false, whiteId: p.id, state: placeholderState() as unknown as Prisma.InputJsonValue },
+  });
+  return { id: g.id, code: g.code! };
+}
+
+async function activate(g: NardyGame, joiner: NardyPlayer) {
+  const state: GameState = { ...newGame(randomInt(0, 2) as Color, roll()), timeouts: [0, 0] };
+  const { state: s, events } = advance(state, null, 1);
+  const res = await db.nardyGame.updateMany({
+    where: { id: g.id, status: "waiting", blackId: null },
+    data: {
+      status: "active",
+      blackId: joiner.id,
+      state: s as unknown as Prisma.InputJsonValue,
+      events: events as unknown as Prisma.InputJsonValue,
+      version: { increment: 1 },
+      turnStartedAt: new Date(),
+    },
+  });
+  return res.count === 1;
+}
+
+export async function joinByCode(p: NardyPlayer, code: string) {
+  const g = await db.nardyGame.findUnique({ where: { code: code.toUpperCase() } });
+  if (!g) throw new NardyError(404, "not_found");
+  if (myColor(g, p) !== null) return g.id;
+  if (g.status !== "waiting") throw new NardyError(409, "taken");
+  const cur = await activeGame(p);
+  if (cur?.status === "active") throw new NardyError(409, "in_game");
+  if (cur) await db.nardyGame.update({ where: { id: cur.id }, data: { status: "cancelled" } });
+  if (!(await activate(g, p))) throw new NardyError(409, "taken");
+  const inviter = g.whiteId ? await db.nardyPlayer.findUnique({ where: { id: g.whiteId } }) : null;
+  if (inviter) await notifyInviteAccepted(inviter, p, g.id).catch(() => {});
+  return g.id;
+}
+
+/** Public matchmaking: join someone who is waiting, or start waiting. */
+export async function findMatch(p: NardyPlayer) {
+  const cur = await activeGame(p);
+  if (cur?.status === "active") return cur.id;
+  if (cur?.status === "waiting" && cur.isPublic) {
+    // maybe somebody else is waiting too: try to pair, else keep waiting
+  } else if (cur) {
+    await db.nardyGame.update({ where: { id: cur.id }, data: { status: "cancelled" } });
+  }
+  const since = new Date(Date.now() - MATCH_MINUTES * 60_000);
+  const candidates = await db.nardyGame.findMany({
+    where: { status: "waiting", isPublic: true, createdAt: { gt: since }, NOT: { whiteId: p.id } },
+    orderBy: { createdAt: "asc" },
+    take: 5,
+  });
+  for (const g of candidates) {
+    if (await activate(g, p)) {
+      if (cur?.status === "waiting") await db.nardyGame.update({ where: { id: cur.id }, data: { status: "cancelled" } });
+      return g.id;
+    }
+  }
+  if (cur?.status === "waiting" && cur.isPublic) {
+    await db.nardyGame.update({ where: { id: cur.id }, data: { createdAt: new Date() } });
+    return cur.id;
+  }
+  const g = await db.nardyGame.create({
+    data: { mode: "pvp", status: "waiting", isPublic: true, whiteId: p.id, state: placeholderState() as unknown as Prisma.InputJsonValue },
+  });
+  return g.id;
+}
+
+export async function cancelWaiting(p: NardyPlayer, id: string) {
+  await db.nardyGame.updateMany({ where: { id, whiteId: p.id, status: "waiting" }, data: { status: "cancelled" } });
+}
+
+async function loadFor(p: NardyPlayer, id: string) {
+  const g = await db.nardyGame.findUnique({ where: { id }, include: { white: true, black: true } });
+  if (!g) throw new NardyError(404, "not_found");
+  const color = myColor(g, p);
+  if (color === null) throw new NardyError(403, "not_your_game");
+  return { g, color };
+}
+
+type Loaded = Awaited<ReturnType<typeof loadFor>>["g"];
+
+/** Persist a new state; finishes the game (ratings) when there is a winner. */
+async function commit(g: Loaded, state: GameState, events: TurnEvent[], resignedBy: Color | null = null) {
+  const winner = resignedBy !== null ? other(resignedBy) : state.winner;
+  const base = {
+    state: state as unknown as Prisma.InputJsonValue,
+    events: events as unknown as Prisma.InputJsonValue,
+    version: { increment: 1 },
+    turnStartedAt: new Date(),
+  };
+  if (winner === null) {
+    const r = await db.nardyGame.updateMany({ where: { id: g.id, version: g.version, status: "active" }, data: base });
+    if (r.count !== 1) throw new NardyError(409, "conflict");
+    return;
+  }
+  const points = resignedBy === null && state.mars ? 2 : 1;
+  await db.$transaction(async (tx) => {
+    const r = await tx.nardyGame.updateMany({ where: { id: g.id, version: g.version, status: "active" }, data: base });
+    if (r.count !== 1) throw new NardyError(409, "conflict");
+    const players: (NardyPlayer | null)[] = [g.white, g.black];
+    const delta: [number, number] = [0, 0];
+    if (g.mode === "bot") {
+      const human: Color = g.whiteId ? 0 : 1;
+      const rule = BOT_RATING[(g.botLevel === 2 ? 2 : 1) as 1 | 2];
+      delta[human] = winner === human ? rule.win * points : -rule.loss * points;
+    } else if (players[0] && players[1]) {
+      const gain = eloGain(players[winner]!.rating, players[other(winner)]!.rating, points);
+      delta[winner] = gain;
+      delta[other(winner)] = -gain;
+    }
+    for (const c of [0, 1] as Color[]) {
+      const pl = players[c];
+      if (!pl) continue;
+      const won = c === winner;
+      const newRating = Math.max(0, pl.rating + delta[c]);
+      delta[c] = newRating - pl.rating;
+      const streak = won ? pl.streak + 1 : 0;
+      await tx.nardyPlayer.update({
+        where: { id: pl.id },
+        data: {
+          rating: newRating,
+          games: { increment: 1 },
+          wins: { increment: won ? 1 : 0 },
+          losses: { increment: won ? 0 : 1 },
+          streak,
+          bestStreak: Math.max(pl.bestStreak, streak),
+        },
+      });
+      if (pl.referredById && !pl.referralCredited) {
+        await tx.nardyPlayer.update({ where: { id: pl.id }, data: { referralCredited: true } });
+        const inv = await tx.nardyPlayer.update({ where: { id: pl.referredById }, data: { rating: { increment: REFERRAL_BONUS } } });
+        notifyReferralBonus(inv, pl).catch(() => {});
+      }
+    }
+    await tx.nardyGame.update({
+      where: { id: g.id },
+      data: { status: "finished", winnerColor: winner, winPoints: points, ratingDelta: delta, finishedAt: new Date() },
+    });
+  });
+}
+
+/** PvP: if the side to move is past its time, the server plays for it; 3 timeouts = loss. */
+async function handleTimeout(g: Loaded) {
+  if (g.mode !== "pvp" || g.status !== "active" || !g.turnStartedAt) return false;
+  if (Date.now() - g.turnStartedAt.getTime() < (TURN_SECONDS + 5) * 1000) return false;
+  const st = g.state as unknown as GameState;
+  const c = st.turn;
+  const timeouts: [number, number] = [st.timeouts?.[0] ?? 0, st.timeouts?.[1] ?? 0];
+  timeouts[c]++;
+  try {
+    if (timeouts[c] >= 3) {
+      await commit(g, { ...st, timeouts }, [], c);
+      return true;
+    }
+    const legal = legalTurns(st);
+    const steps = chooseTurn(st, 1, Math.random, legal);
+    const after = { ...applyTurn(st, steps, legal), timeouts };
+    const { state, events } = advance(after, null, 1);
+    await commit(g, state, [{ color: c, dice: st.dice!, steps, auto: true }, ...events]);
+    return true;
+  } catch (e) {
+    if (e instanceof NardyError && e.code === "conflict") return true;
+    throw e;
+  }
+}
+
+export async function getGame(p: NardyPlayer, id: string) {
+  let { g, color } = await loadFor(p, id);
+  if (await handleTimeout(g)) ({ g, color } = await loadFor(p, id));
+  return view(g, color);
+}
+
+function view(g: Loaded, color: Color) {
+  const opp = color === 0 ? g.black : g.white;
+  return {
+    id: g.id,
+    mode: g.mode,
+    botLevel: g.botLevel,
+    status: g.status,
+    code: g.code,
+    isPublic: g.isPublic,
+    version: g.version,
+    myColor: color,
+    state: g.state as unknown as GameState,
+    events: (g.events as unknown as TurnEvent[] | null) ?? [],
+    turnDeadline: g.mode === "pvp" && g.turnStartedAt ? g.turnStartedAt.getTime() + TURN_SECONDS * 1000 : null,
+    serverNow: Date.now(),
+    opponent: g.mode === "bot" ? null : opp ? publicPlayer(opp) : null,
+    me: publicPlayer(color === 0 ? g.white! : g.black!),
+    winnerColor: g.winnerColor,
+    winPoints: g.winPoints,
+    ratingDelta: g.ratingDelta as [number, number] | null,
+    adClaimed: g.adClaimed,
+  };
+}
+
+export async function submitTurn(p: NardyPlayer, id: string, version: number, steps: Step[]) {
+  const { g, color } = await loadFor(p, id);
+  if (g.status !== "active") throw new NardyError(409, "not_active");
+  if (g.version !== version) throw new NardyError(409, "conflict");
+  const st = g.state as unknown as GameState;
+  if (st.turn !== color || !st.dice) throw new NardyError(409, "not_your_turn");
+  let after: NardyState;
+  try {
+    after = applyTurn(st, steps);
+  } catch {
+    throw new NardyError(422, "illegal_move");
+  }
+  const timeouts: [number, number] = [st.timeouts?.[0] ?? 0, st.timeouts?.[1] ?? 0];
+  timeouts[color] = 0;
+  const botColor = g.mode === "bot" ? other(color) : null;
+  const { state, events } = advance({ ...after, timeouts }, botColor, (g.botLevel === 2 ? 2 : 1) as BotLevel);
+  await commit(g, state, [{ color, dice: st.dice, steps }, ...events]);
+  return getGame(p, id);
+}
+
+export async function resign(p: NardyPlayer, id: string) {
+  const { g, color } = await loadFor(p, id);
+  if (g.status !== "active") return getGame(p, id);
+  await commit(g, g.state as unknown as GameState, [], color);
+  return getGame(p, id);
+}
+
+/** Watched an ad after a loss: get half of the lost rating back, once per game. */
+export async function claimAdReward(p: NardyPlayer, id: string) {
+  const { g, color } = await loadFor(p, id);
+  const delta = g.ratingDelta as [number, number] | null;
+  if (g.status !== "finished" || g.winnerColor === color || !delta || delta[color] >= 0) throw new NardyError(409, "not_eligible");
+  const back = Math.ceil(-delta[color] / 2);
+  const r = await db.nardyGame.updateMany({ where: { id, adClaimed: false }, data: { adClaimed: true } });
+  if (r.count !== 1) throw new NardyError(409, "already_claimed");
+  await db.nardyPlayer.update({ where: { id: p.id }, data: { rating: { increment: back } } });
+  return { back };
+}

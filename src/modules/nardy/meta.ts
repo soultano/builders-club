@@ -1,0 +1,88 @@
+/** Leagues, rating rules and city/country lists. Shared by server and client. */
+
+export const START_RATING = 1000;
+export const TURN_SECONDS = 60;
+
+export const LEAGUES = [
+  { key: "bronze", min: 0, color: "#c07a3e", ru: "Бронза", uz: "Bronza" },
+  { key: "silver", min: 1100, color: "#9aa7b4", ru: "Серебро", uz: "Kumush" },
+  { key: "gold", min: 1250, color: "#e3b23c", ru: "Золото", uz: "Oltin" },
+  { key: "diamond", min: 1450, color: "#5ec8f2", ru: "Алмаз", uz: "Olmos" },
+  { key: "legend", min: 1700, color: "#b56cff", ru: "Легенда", uz: "Afsona" },
+] as const;
+
+export function leagueOf(rating: number) {
+  let idx = 0;
+  for (let i = 0; i < LEAGUES.length; i++) if (rating >= LEAGUES[i].min) idx = i;
+  const next = LEAGUES[idx + 1];
+  return { ...LEAGUES[idx], index: idx, next: next ? { ...next } : null };
+}
+
+/** Rating change for the winner vs bot (loser gets the negative of `loss`). */
+export const BOT_RATING = { 1: { win: 3, loss: 1 }, 2: { win: 8, loss: 4 } } as const;
+
+/** Elo change for the winner of a PvP game. */
+export function eloGain(winner: number, loser: number, points: number): number {
+  const expected = 1 / (1 + 10 ** ((loser - winner) / 400));
+  return Math.max(1, Math.round(32 * (1 - expected))) * points;
+}
+
+export const REFERRAL_BONUS = 15;
+
+export const UZ_CITIES: { key: string; ru: string; uz: string }[] = [
+  { key: "tashkent", ru: "Ташкент", uz: "Toshkent" },
+  { key: "samarkand", ru: "Самарканд", uz: "Samarqand" },
+  { key: "bukhara", ru: "Бухара", uz: "Buxoro" },
+  { key: "andijan", ru: "Андижан", uz: "Andijon" },
+  { key: "namangan", ru: "Наманган", uz: "Namangan" },
+  { key: "fergana", ru: "Фергана", uz: "Farg‘ona" },
+  { key: "nukus", ru: "Нукус", uz: "Nukus" },
+  { key: "karshi", ru: "Карши", uz: "Qarshi" },
+  { key: "kokand", ru: "Коканд", uz: "Qo‘qon" },
+  { key: "termez", ru: "Термез", uz: "Termiz" },
+  { key: "jizzakh", ru: "Джизак", uz: "Jizzax" },
+  { key: "urgench", ru: "Ургенч", uz: "Urganch" },
+  { key: "navoi", ru: "Навои", uz: "Navoiy" },
+  { key: "gulistan", ru: "Гулистан", uz: "Guliston" },
+  { key: "chirchik", ru: "Чирчик", uz: "Chirchiq" },
+  { key: "margilan", ru: "Маргилан", uz: "Marg‘ilon" },
+  { key: "angren", ru: "Ангрен", uz: "Angren" },
+  { key: "almalyk", ru: "Алмалык", uz: "Olmaliq" },
+];
+
+export const COUNTRIES: { key: string; ru: string; uz: string; flag: string }[] = [
+  { key: "UZ", ru: "Узбекистан", uz: "O‘zbekiston", flag: "🇺🇿" },
+  { key: "KZ", ru: "Казахстан", uz: "Qozog‘iston", flag: "🇰🇿" },
+  { key: "KG", ru: "Кыргызстан", uz: "Qirg‘iziston", flag: "🇰🇬" },
+  { key: "TJ", ru: "Таджикистан", uz: "Tojikiston", flag: "🇹🇯" },
+  { key: "TM", ru: "Туркменистан", uz: "Turkmaniston", flag: "🇹🇲" },
+  { key: "RU", ru: "Россия", uz: "Rossiya", flag: "🇷🇺" },
+  { key: "AZ", ru: "Азербайджан", uz: "Ozarbayjon", flag: "🇦🇿" },
+  { key: "TR", ru: "Турция", uz: "Turkiya", flag: "🇹🇷" },
+  { key: "OTHER", ru: "Другая страна", uz: "Boshqa davlat", flag: "🌍" },
+];
+
+export function cityName(city: string | null | undefined, lang: "ru" | "uz"): string {
+  if (!city) return "—";
+  const c = UZ_CITIES.find((x) => x.key === city);
+  return c ? c[lang] : city;
+}
+
+export function countryName(code: string | null | undefined, lang: "ru" | "uz"): string {
+  const c = COUNTRIES.find((x) => x.key === code);
+  return c ? `${c.flag} ${c[lang]}` : "🌍";
+}
+
+/** Normalise a free-text city to a stable value (list key or trimmed title case). */
+export function normalizeCity(input: string): string | null {
+  const s = input.trim().replace(/\s+/g, " ").slice(0, 40);
+  if (s.length < 2) return null;
+  const lower = s.toLowerCase();
+  const hit = UZ_CITIES.find((c) => c.key === lower || c.ru.toLowerCase() === lower || c.uz.toLowerCase() === lower);
+  if (hit) return hit.key;
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+export const NARDY_BOT = "Narrdibot";
+export const inviteLink = (code: string) => `https://t.me/${NARDY_BOT}?start=g_${code}`;
+export const referralLink = (tgId: string | number) => `https://t.me/${NARDY_BOT}?start=r_${tgId}`;

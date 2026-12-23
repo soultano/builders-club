@@ -1374,3 +1374,71 @@ model Setting {
 
   @@map("settings")
 }
+
+// ═════════════════════════════ NARDY (Telegram Mini App game) ═════════════════════════════
+// Game data only: no money, no link to the financial tables.
+
+model NardyPlayer {
+  id               String        @id @default(cuid())
+  tgId             BigInt        @unique @map("tg_id")
+  username         String?
+  firstName        String        @map("first_name")
+  lang             String?
+  photoUrl         String?       @map("photo_url")
+  city             String?
+  country          String?
+  rating           Int           @default(1000)
+  games            Int           @default(0)
+  wins             Int           @default(0)
+  losses           Int           @default(0)
+  streak           Int           @default(0)
+  bestStreak       Int           @default(0) @map("best_streak")
+  referredById     String?       @map("referred_by_id")
+  referredBy       NardyPlayer?  @relation("NardyReferrals", fields: [referredById], references: [id])
+  referrals        NardyPlayer[] @relation("NardyReferrals")
+  referralCredited Boolean       @default(false) @map("referral_credited")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+  lastSeenAt       DateTime      @default(now()) @map("last_seen_at")
+  gamesWhite       NardyGame[]   @relation("NardyWhite")
+  gamesBlack       NardyGame[]   @relation("NardyBlack")
+
+  @@index([rating])
+  @@index([city, rating])
+  @@index([country, rating])
+  @@map("nardy_players")
+}
+
+model NardyGame {
+  id            String       @id @default(cuid())
+  /// "bot" | "pvp"
+  mode          String
+  botLevel      Int?         @map("bot_level")
+  /// "waiting" | "active" | "finished" | "cancelled"
+  status        String
+  code          String?      @unique
+  isPublic      Boolean      @default(false) @map("is_public")
+  whiteId       String?      @map("white_id")
+  white         NardyPlayer? @relation("NardyWhite", fields: [whiteId], references: [id])
+  blackId       String?      @map("black_id")
+  black         NardyPlayer? @relation("NardyBlack", fields: [blackId], references: [id])
+  /// engine NardyState + timeouts
+  state         Json
+  /// turns played since the previous version, for client animation
+  events        Json?
+  version       Int          @default(0)
+  turnStartedAt DateTime?    @map("turn_started_at")
+  winnerColor   Int?         @map("winner_color")
+  winPoints     Int?         @map("win_points")
+  /// rating change per colour, e.g. [12, -12]
+  ratingDelta   Json?        @map("rating_delta")
+  adClaimed     Boolean      @default(false) @map("ad_claimed")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+  finishedAt    DateTime?    @map("finished_at")
+
+  @@index([status, isPublic, createdAt])
+  @@index([whiteId, status])
+  @@index([blackId, status])
+  @@map("nardy_games")
+}
