@@ -1472,3 +1472,23 @@ model XpromoClaim {
   @@id([tgId, game, target])
   @@map("xpromo_claims")
 }
+
+/// Leaderboard: one player's best result on one board of one of our games (lower is better).
+model GameScore {
+  tgId      BigInt   @map("tg_id")
+  /// game key, e.g. mahjong
+  game      String
+  /// board / layout id inside the game
+  board     String
+  /// display name taken from Telegram (first name + last initial)
+  name      String
+  /// best result in seconds
+  best      Int
+  wins      Int      @default(1)
+  bestAt    DateTime @default(now()) @map("best_at")
+  updatedAt DateTime @default(now()) @map("updated_at")
+
+  @@id([tgId, game, board])
+  @@index([game, board, best])
+  @@map("game_scores")
+}
