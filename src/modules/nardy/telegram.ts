@@ -1,6 +1,7 @@
 import "server-only";
 import type { NardyPlayer } from "@/generated/prisma/client";
 import { nardyBotToken } from "./auth";
+import { recordPlay } from "@/modules/xpromo/service";
 import { REFERRAL_BONUS, referralLink } from "./meta";
 
 let mainAppCache: { value: boolean; at: number } | null = null;
@@ -81,6 +82,8 @@ export async function handleNardyUpdate(update: { message?: Msg }, deps: {
   const start = /^\/start(?:\s+(\S+))?/.exec(text);
   const payload = start?.[1] ?? null;
   if (payload) await deps.attach(player, payload);
+  // came from the card of another of our games (t.me/Narrdibot?start=xp_<game>)
+  if (payload?.startsWith("xp_")) await recordPlay(player.tgId, "nardy", false, payload).catch(() => {});
 
   const ru = !(m.from.language_code ?? "").startsWith("uz");
   const code = payload && /^g_([A-Z0-9]{6})$/.exec(payload)?.[1];

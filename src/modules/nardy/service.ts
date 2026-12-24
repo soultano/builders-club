@@ -6,6 +6,7 @@ import { applyTurn, legalTurns, newGame, other, type Color, type NardyState, typ
 import { chooseTurn, type BotLevel } from "./bot";
 import { BOT_RATING, eloGain, leagueOf, normalizeCity, opponentName, REFERRAL_BONUS, TURN_SECONDS, COUNTRIES, UZ_CITIES } from "./meta";
 import type { InitUser } from "./auth";
+import { recordPlay } from "@/modules/xpromo/service";
 import { hasMainApp, notifyInviteAccepted, notifyReferralBonus } from "./telegram";
 
 export class NardyError extends Error {
@@ -389,6 +390,8 @@ async function commit(g: Loaded, state: GameState, events: TurnEvent[], resigned
       data: { status: "finished", winnerColor: winner, winPoints: points, ratingDelta: delta, finishedAt: new Date() },
     });
   });
+  // cross-promo: a finished game counts as "played Nardy" for the bonus in our other games
+  for (const pl of [g.white, g.black]) if (pl) await recordPlay(pl.tgId, "nardy", true).catch(() => {});
 }
 
 /** PvP: if the side to move is past its time, the server plays for it; 3 timeouts = loss. */

@@ -6,6 +6,7 @@ import type { leaderboard, profile } from "@/modules/nardy/service";
 import { GameScreen, LeagueProgress } from "./GameScreen";
 import { DICT, type Dict, type Lang } from "./i18n";
 import { api, haptic, shareLink, webApp } from "./tg";
+import { OurGames } from "./OurGames";
 import { Avatar, LeagueBadge } from "./ui";
 
 type Profile = Awaited<ReturnType<typeof profile>>;
@@ -318,6 +319,8 @@ function Home({ t, lang, me, onOpen, onLocation }: { t: Dict; lang: Lang; me: Pr
           {t.share}
         </button>
       </div>
+
+      <OurGames t={t} lang={lang} />
 
       <div className="card">
         <h3>🏆 {t.leaders}</h3>

@@ -1445,3 +1445,30 @@ model NardyGame {
   @@index([blackId, status])
   @@map("nardy_games")
 }
+
+/// Cross-promotion between our Telegram games: who finished a round where.
+model XpromoPlay {
+  tgId    BigInt   @map("tg_id")
+  /// game key: nardy | shirin | mahjong | warhummer | garden
+  game    String
+  rounds  Int      @default(0)
+  /// game whose card sent the player here (start_param xp_<game>), first visit only
+  source  String?
+  firstAt DateTime @default(now()) @map("first_at")
+  lastAt  DateTime @default(now()) @map("last_at")
+
+  @@id([tgId, game])
+  @@index([game, source])
+  @@map("xpromo_plays")
+}
+
+/// A cross-promo bonus granted once: in `game` for playing `target`.
+model XpromoClaim {
+  tgId      BigInt   @map("tg_id")
+  game      String
+  target    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([tgId, game, target])
+  @@map("xpromo_claims")
+}
