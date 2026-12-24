@@ -35,9 +35,14 @@ export function NardyApp() {
       const w = webApp();
       if (!w) {
         if (tries++ < 20) return void setTimeout(boot, 100);
+        window.location.replace(`https://t.me/${NARDY_BOT}`);
         return setScreen({ name: "notg" });
       }
-      if (!w.initData) return setScreen({ name: "notg" });
+      if (!w.initData) {
+        // the game lives only inside Telegram
+        window.location.replace(`https://t.me/${NARDY_BOT}`);
+        return setScreen({ name: "notg" });
+      }
       w.ready();
       w.expand();
       try {
@@ -50,7 +55,8 @@ export function NardyApp() {
       try {
         const p = await loadMe();
         const q = new URLSearchParams(window.location.search);
-        const join = q.get("join");
+        const sp = w.initDataUnsafe.start_param ?? "";
+        const join = q.get("join") ?? (/^g_[A-Z0-9]{6}$/.test(sp) ? sp.slice(2) : null);
         const gameId = q.get("game");
         if (join) {
           try {
@@ -126,6 +132,7 @@ export function NardyApp() {
         t={t}
         lang={lang}
         tgId={me.me.tgId}
+        mainApp={me.mainApp}
         onHome={goHome}
         onOpen={(id) => setScreen({ name: "game", id })}
       />
@@ -214,8 +221,13 @@ function Home({ t, lang, me, onOpen, onLocation }: { t: Dict; lang: Lang; me: Pr
     try {
       const r = await api<{ id: string }>(action, { body });
       onOpen(r.id);
-    } catch {
+    } catch (e) {
       setBusy(false);
+      if (e instanceof Error && e.message === "in_game" && me.activeGameId) {
+        const w = webApp();
+        if (w?.showAlert) w.showAlert(t.joinInGame);
+        onOpen(me.activeGameId);
+      }
     }
   };
 
@@ -302,7 +314,7 @@ function Home({ t, lang, me, onOpen, onLocation }: { t: Dict; lang: Lang; me: Pr
             {t.inviteSub} · {t.invited}: {me.referrals}
           </small>
         </div>
-        <button className="btn btn-gold btn-sm" onClick={() => shareLink(referralLink(p.tgId), t.shareText)}>
+        <button className="btn btn-gold btn-sm" onClick={() => shareLink(referralLink(p.tgId, me.mainApp), t.shareText)}>
           {t.share}
         </button>
       </div>

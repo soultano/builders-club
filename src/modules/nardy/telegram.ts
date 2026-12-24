@@ -3,6 +3,16 @@ import type { NardyPlayer } from "@/generated/prisma/client";
 import { nardyBotToken } from "./auth";
 import { REFERRAL_BONUS, referralLink } from "./meta";
 
+let mainAppCache: { value: boolean; at: number } | null = null;
+/** Whether @BotFather has the bot's Main Mini App enabled (cached for 10 minutes). */
+export async function hasMainApp(): Promise<boolean> {
+  if (mainAppCache && Date.now() - mainAppCache.at < 10 * 60_000) return mainAppCache.value;
+  const me = await tgNardy<{ has_main_web_app?: boolean }>("getMe", {});
+  const value = !!me?.has_main_web_app;
+  if (me) mainAppCache = { value, at: Date.now() };
+  return value;
+}
+
 export async function tgNardy<T = unknown>(method: string, body: Record<string, unknown>): Promise<T | null> {
   const token = nardyBotToken();
   if (!token) return null;
@@ -75,16 +85,16 @@ export async function handleNardyUpdate(update: { message?: Msg }, deps: {
   const ru = !(m.from.language_code ?? "").startsWith("uz");
   const code = payload && /^g_([A-Z0-9]{6})$/.exec(payload)?.[1];
   const url = appUrl(code ? `?join=${code}` : "");
-  const ref = referralLink(player.tgId.toString());
+  const ref = referralLink(player.tgId.toString(), await hasMainApp());
   const welcome = code
     ? ru
       ? "🎲 Вас вызвали на партию в длинные нарды! Жмите кнопку — доска уже ждёт."
       : "🎲 Sizni uzun nard o‘yiniga chaqirishdi! Tugmani bosing — taxta tayyor."
     : ru
-      ? "🎲 <b>Нарды</b> — классические длинные нарды прямо в Telegram.\n\n• Играйте с ботом или с живыми людьми\n• Лиги: Бронза → Легенда\n• Рейтинг вашего города, страны и мира\n• Вызывайте друзей: +" +
+      ? "🎲 <b>Нарды</b> — классические длинные нарды прямо в Telegram.\n\n• Соперник онлайн за пару секунд\n• Лиги: Бронза → Легенда\n• Рейтинг вашего города, страны и мира\n• Вызывайте друзей: +" +
         REFERRAL_BONUS +
         " к рейтингу за каждого"
-      : "🎲 <b>Nard</b> — klassik uzun nard Telegram ichida.\n\n• Bot yoki tirik odamlar bilan o‘ynang\n• Ligalar: Bronza → Afsona\n• Shahringiz, davlatingiz va dunyo reytingi\n• Do‘stlarni chaqiring: har biri uchun reytingga +" +
+      : "🎲 <b>Nard</b> — klassik uzun nard Telegram ichida.\n\n• Onlayn raqib bir necha soniyada\n• Ligalar: Bronza → Afsona\n• Shahringiz, davlatingiz va dunyo reytingi\n• Do‘stlarni chaqiring: har biri uchun reytingga +" +
         REFERRAL_BONUS;
   await tgNardy("sendMessage", {
     chat_id: m.chat.id,

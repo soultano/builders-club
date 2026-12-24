@@ -14,7 +14,7 @@ export type GameView = Awaited<ReturnType<typeof getGame>>;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const FLY_MS = 230;
 
-export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: string; onHome: () => void; onOpen: (id: string) => void }) {
+export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: string; mainApp: boolean; onHome: () => void; onOpen: (id: string) => void }) {
   const { t } = props;
   const [game, setGame] = useState<GameView | null>(null);
   const [disp, setDisp] = useState<Pos | null>(null);
@@ -381,7 +381,7 @@ export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: strin
 
   // ── waiting room ──
   if (game.status === "waiting" || game.status === "cancelled") {
-    const link = game.code ? inviteLink(game.code) : "";
+    const link = game.code ? inviteLink(game.code, props.mainApp) : "";
     const cancel = async () => {
       await api("cancel", { body: { id: game.id } }).catch(() => {});
       props.onHome();
@@ -527,7 +527,7 @@ export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: strin
               {won ? t.again : t.rematch}
             </button>
             {won && (
-              <button className="btn btn-ghost" onClick={() => shareLink(referralLink(props.tgId), t.winText)}>
+              <button className="btn btn-ghost" onClick={() => shareLink(referralLink(props.tgId, props.mainApp), t.winText)}>
                 📣 {t.shareWin}
               </button>
             )}

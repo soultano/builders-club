@@ -2,6 +2,7 @@ import { z } from "zod";
 import { verifyInitData } from "@/modules/nardy/auth";
 import {
   NardyError,
+  attachReferrer,
   cancelWaiting,
   claimAdReward,
   createInvite,
@@ -25,7 +26,10 @@ const json = (data: unknown, status = 200) => Response.json(data, { status, head
 async function player(req: Request) {
   const user = verifyInitData(req.headers.get("x-telegram-init-data"));
   if (!user) throw new NardyError(401, "unauthorized");
-  return upsertPlayer(user);
+  const p = await upsertPlayer(user);
+  // opened through a direct link (?startapp=g_CODE / r_ID): remember who invited a new player
+  if (user.start_param && !p.referredById && p.games === 0) await attachReferrer(p, user.start_param).catch(() => {});
+  return p;
 }
 
 const Id = z.object({ id: z.string().min(1).max(40) });

@@ -6,7 +6,7 @@ import { applyTurn, legalTurns, newGame, other, type Color, type NardyState, typ
 import { chooseTurn, type BotLevel } from "./bot";
 import { BOT_RATING, eloGain, leagueOf, normalizeCity, opponentName, REFERRAL_BONUS, TURN_SECONDS, COUNTRIES, UZ_CITIES } from "./meta";
 import type { InitUser } from "./auth";
-import { notifyInviteAccepted, notifyReferralBonus } from "./telegram";
+import { hasMainApp, notifyInviteAccepted, notifyReferralBonus } from "./telegram";
 
 export class NardyError extends Error {
   constructor(
@@ -84,14 +84,16 @@ async function rankOf(p: NardyPlayer, where: Prisma.NardyPlayerWhereInput) {
 }
 
 export async function profile(p: NardyPlayer) {
-  const [world, country, city, referrals, active] = await Promise.all([
+  const [world, country, city, referrals, active, mainApp] = await Promise.all([
     rankOf(p, {}),
     p.country ? rankOf(p, { country: p.country }) : null,
     p.city ? rankOf(p, { city: p.city }) : null,
     db.nardyPlayer.count({ where: { referredById: p.id } }),
     activeGame(p),
+    hasMainApp(),
   ]);
   return {
+    mainApp,
     me: { ...publicPlayer(p), tgId: p.tgId.toString() },
     ranks: { world, country, city },
     referrals,
@@ -213,9 +215,16 @@ export async function matchBot(p: NardyPlayer, id: string) {
   return getGame(p, id);
 }
 
-/** Leave an unfinished game against the computer (counts as a resignation) before a game with a person. */
+/** Before a new game with a person: resign an unfinished game against the computer, drop an abandoned one with a person. */
 async function leaveBotGame(cur: NardyGame | null, p: NardyPlayer) {
-  if (cur?.status !== "active" || cur.mode !== "bot") return cur;
+  if (cur?.status !== "active") return cur;
+  if (cur.mode !== "bot") {
+    // a game with a person nobody has touched for a while is abandoned: close it without rating changes
+    const idle = Date.now() - (cur.turnStartedAt ?? cur.updatedAt).getTime();
+    if (idle < 5 * 60_000) return cur;
+    await db.nardyGame.updateMany({ where: { id: cur.id, status: "active", version: cur.version }, data: { status: "cancelled" } });
+    return null;
+  }
   const { g, color } = await loadFor(p, cur.id);
   await commit(g, g.state as unknown as GameState, [], color).catch(() => {});
   return null;
@@ -262,9 +271,14 @@ export async function joinByCode(p: NardyPlayer, code: string) {
   if (myColor(g, p) !== null) return g.id;
   if (g.status !== "waiting") throw new NardyError(409, "taken");
   const cur = await leaveBotGame(await activeGame(p), p);
-  if (cur?.status === "active") throw new NardyError(409, "in_game");
-  if (cur) await db.nardyGame.update({ where: { id: cur.id }, data: { status: "cancelled" } });
-  if (!(await activate(g, p))) throw new NardyError(409, "taken");
+  if (cur?.status === "active" && cur.id !== g.id) throw new NardyError(409, "in_game");
+  if (cur && cur.id !== g.id) await db.nardyGame.update({ where: { id: cur.id }, data: { status: "cancelled" } });
+  if (!(await activate(g, p))) {
+    // a repeated tap may have joined a moment ago
+    const again = await db.nardyGame.findUnique({ where: { id: g.id } });
+    if (again && myColor(again, p) !== null) return g.id;
+    throw new NardyError(409, "taken");
+  }
   const inviter = g.whiteId ? await db.nardyPlayer.findUnique({ where: { id: g.whiteId } }) : null;
   if (inviter) await notifyInviteAccepted(inviter, p, g.id).catch(() => {});
   return g.id;
@@ -272,7 +286,9 @@ export async function joinByCode(p: NardyPlayer, code: string) {
 
 /** Public matchmaking: join someone who is waiting, or start waiting. */
 export async function findMatch(p: NardyPlayer) {
-  const cur = await activeGame(p);
+  const found = await activeGame(p);
+  // resume a game against the computer; drop an abandoned game with a person
+  const cur = found?.mode === "pvp" ? await leaveBotGame(found, p) : found;
   if (cur?.status === "active") return cur.id;
   if (cur?.status === "waiting" && cur.isPublic) {
     // maybe somebody else is waiting too: try to pair, else keep waiting

@@ -8,6 +8,8 @@ export type InitUser = {
   username?: string;
   language_code?: string;
   photo_url?: string;
+  /** startapp payload of a direct Mini App link (signed with the rest of initData) */
+  start_param?: string;
 };
 
 export function nardyBotToken(): string | undefined {
@@ -37,7 +39,8 @@ export function verifyInitData(initData: string | null, token = nardyBotToken(),
   try {
     const user = JSON.parse(params.get("user") ?? "null") as InitUser | null;
     if (!user || typeof user.id !== "number") return null;
-    return user;
+    const sp = params.get("start_param");
+    return sp ? { ...user, start_param: sp } : user;
   } catch {
     return null;
   }

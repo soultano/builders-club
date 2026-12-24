@@ -2,7 +2,7 @@
 
 type WebApp = {
   initData: string;
-  initDataUnsafe: { user?: { id: number; first_name?: string; language_code?: string } };
+  initDataUnsafe: { user?: { id: number; first_name?: string; language_code?: string }; start_param?: string };
   ready(): void;
   expand(): void;
   setHeaderColor?(c: string): void;

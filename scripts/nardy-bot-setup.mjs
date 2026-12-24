@@ -22,8 +22,8 @@ await call("setWebhook", { url: `${app}/api/nardy/webhook`, secret_token: secret
 await call("setChatMenuButton", { menu_button: { type: "web_app", text: "🎲 Играть", web_app: { url: `${app}/nardy` } } });
 await call("setMyCommands", { commands: [{ command: "start", description: "Играть в нарды" }] });
 await call("setMyCommands", { commands: [{ command: "start", description: "Nard o‘ynash" }], language_code: "uz" });
-await call("setMyDescription", { description: "🎲 Классические длинные нарды в Telegram. Бот и живые соперники, лиги, рейтинг городов и стран. Вызывайте друзей!" });
-await call("setMyDescription", { description: "🎲 Klassik uzun nard Telegramda. Bot va tirik raqiblar, ligalar, shahar va davlatlar reytingi. Do‘stlarni chaqiring!", language_code: "uz" });
+await call("setMyDescription", { description: "🎲 Классические длинные нарды в Telegram. Соперники онлайн, игра с друзьями по ссылке, лиги, рейтинг городов и стран. Вызывайте друзей!" });
+await call("setMyDescription", { description: "🎲 Klassik uzun nard Telegramda. Onlayn raqiblar, do‘stlar bilan havola orqali, ligalar, shahar va davlatlar reytingi. Do‘stlarni chaqiring!", language_code: "uz" });
 await call("setMyShortDescription", { short_description: "Длинные нарды: онлайн, лиги, рейтинг городов 🎲" });
 await call("setMyShortDescription", { short_description: "Uzun nard: onlayn, ligalar, shaharlar reytingi 🎲", language_code: "uz" });
 const me = await call("getMe");

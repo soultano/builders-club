@@ -84,8 +84,10 @@ export function normalizeCity(input: string): string | null {
 }
 
 export const NARDY_BOT = "Narrdibot";
-export const inviteLink = (code: string) => `https://t.me/${NARDY_BOT}?start=g_${code}`;
-export const referralLink = (tgId: string | number) => `https://t.me/${NARDY_BOT}?start=r_${tgId}`;
+/** With the bot's Main Mini App enabled, ?startapp opens the game straight away; otherwise ?start goes through the bot chat. */
+const link = (payload: string, mainApp: boolean) => `https://t.me/${NARDY_BOT}?${mainApp ? "startapp" : "start"}=${payload}`;
+export const inviteLink = (code: string, mainApp = false) => link(`g_${code}`, mainApp);
+export const referralLink = (tgId: string | number, mainApp = false) => link(`r_${tgId}`, mainApp);
 
 /** Display names for the computer opponent: Uzbek first names in Latin script with digits. */
 const OPP_NAMES = [
