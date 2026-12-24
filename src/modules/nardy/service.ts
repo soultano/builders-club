@@ -4,7 +4,7 @@ import { db } from "@/lib/database/client";
 import type { NardyGame, NardyPlayer, Prisma } from "@/generated/prisma/client";
 import { applyTurn, legalTurns, newGame, other, type Color, type NardyState, type Step } from "./engine";
 import { chooseTurn, type BotLevel } from "./bot";
-import { BOT_RATING, eloGain, leagueOf, normalizeCity, REFERRAL_BONUS, TURN_SECONDS, COUNTRIES, UZ_CITIES } from "./meta";
+import { BOT_RATING, eloGain, leagueOf, normalizeCity, opponentName, REFERRAL_BONUS, TURN_SECONDS, COUNTRIES, UZ_CITIES } from "./meta";
 import type { InitUser } from "./auth";
 import { notifyInviteAccepted, notifyReferralBonus } from "./telegram";
 
@@ -22,6 +22,8 @@ export type TurnEvent = { color: Color; dice: [number, number]; steps: Step[]; a
 
 const roll = (): [number, number] => [randomInt(1, 7), randomInt(1, 7)];
 const WAIT_MINUTES = 10;
+/** a private invite link stays valid this long */
+const INVITE_MINUTES = 24 * 60;
 const MATCH_MINUTES = 3;
 
 // ───────────────────────────── players ─────────────────────────────
@@ -128,7 +130,8 @@ async function activeGame(p: NardyPlayer) {
     where: { status: { in: ["waiting", "active"] }, OR: [{ whiteId: p.id }, { blackId: p.id }] },
     orderBy: { createdAt: "desc" },
   });
-  if (g && g.status === "waiting" && Date.now() - g.createdAt.getTime() > WAIT_MINUTES * 60_000) {
+  const ttl = g?.isPublic ? WAIT_MINUTES : INVITE_MINUTES;
+  if (g && g.status === "waiting" && Date.now() - g.createdAt.getTime() > ttl * 60_000) {
     await db.nardyGame.updateMany({ where: { id: g.id, status: "waiting" }, data: { status: "cancelled" } });
     return null;
   }
@@ -167,26 +170,55 @@ function myColor(g: NardyGame, p: NardyPlayer): Color | null {
   return null;
 }
 
+/** Opening position, name and rating for a game against the computer. */
+function botSetup(p: NardyPlayer, human: Color, level: BotLevel) {
+  const starter: Color = randomInt(0, 2) as Color;
+  const { state, events } = advance({ ...newGame(starter, roll()), timeouts: [0, 0] }, other(human), level);
+  return {
+    mode: "bot",
+    botLevel: level,
+    botName: opponentName((n) => randomInt(0, n)),
+    botRating: Math.max(0, p.rating + randomInt(-60, 61)),
+    status: "active",
+    state: state as unknown as Prisma.InputJsonValue,
+    events: events as unknown as Prisma.InputJsonValue,
+    turnStartedAt: new Date(),
+  };
+}
+
 export async function startBotGame(p: NardyPlayer, level: BotLevel) {
   const cur = await activeGame(p);
   if (cur?.status === "active") return cur.id;
   if (cur?.status === "waiting") await db.nardyGame.update({ where: { id: cur.id }, data: { status: "cancelled" } });
   const human: Color = randomInt(0, 2) as Color;
-  const starter: Color = randomInt(0, 2) as Color;
-  const { state, events } = advance({ ...newGame(starter, roll()), timeouts: [0, 0] }, other(human), level);
   const g = await db.nardyGame.create({
-    data: {
-      mode: "bot",
-      botLevel: level,
-      status: "active",
-      whiteId: human === 0 ? p.id : null,
-      blackId: human === 1 ? p.id : null,
-      state: state as unknown as Prisma.InputJsonValue,
-      events: events as unknown as Prisma.InputJsonValue,
-      turnStartedAt: new Date(),
-    },
+    data: { ...botSetup(p, human, level), whiteId: human === 0 ? p.id : null, blackId: human === 1 ? p.id : null },
   });
   return g.id;
+}
+
+/** Nobody joined the public search in time: turn the waiting game into a game against the computer. */
+export async function matchBot(p: NardyPlayer, id: string) {
+  const level: BotLevel = p.rating >= 1150 ? 2 : 1;
+  const r = await db.nardyGame.updateMany({
+    where: { id, whiteId: p.id, blackId: null, status: "waiting", isPublic: true },
+    data: { ...botSetup(p, 0, level), code: null },
+  });
+  if (r.count !== 1) {
+    // a real player may have joined a moment ago, or the search was cancelled
+    const g = await db.nardyGame.findUnique({ where: { id } });
+    if (!g || myColor(g, p) === null) throw new NardyError(404, "not_found");
+    if (g.status !== "active") throw new NardyError(409, "not_waiting");
+  }
+  return getGame(p, id);
+}
+
+/** Leave an unfinished game against the computer (counts as a resignation) before a game with a person. */
+async function leaveBotGame(cur: NardyGame | null, p: NardyPlayer) {
+  if (cur?.status !== "active" || cur.mode !== "bot") return cur;
+  const { g, color } = await loadFor(p, cur.id);
+  await commit(g, g.state as unknown as GameState, [], color).catch(() => {});
+  return null;
 }
 
 function code6() {
@@ -197,7 +229,7 @@ function code6() {
 }
 
 export async function createInvite(p: NardyPlayer) {
-  const cur = await activeGame(p);
+  const cur = await leaveBotGame(await activeGame(p), p);
   if (cur?.status === "active") throw new NardyError(409, "in_game");
   if (cur?.status === "waiting" && cur.code && !cur.isPublic) return { id: cur.id, code: cur.code };
   if (cur) await db.nardyGame.update({ where: { id: cur.id }, data: { status: "cancelled" } });
@@ -229,7 +261,7 @@ export async function joinByCode(p: NardyPlayer, code: string) {
   if (!g) throw new NardyError(404, "not_found");
   if (myColor(g, p) !== null) return g.id;
   if (g.status !== "waiting") throw new NardyError(409, "taken");
-  const cur = await activeGame(p);
+  const cur = await leaveBotGame(await activeGame(p), p);
   if (cur?.status === "active") throw new NardyError(409, "in_game");
   if (cur) await db.nardyGame.update({ where: { id: cur.id }, data: { status: "cancelled" } });
   if (!(await activate(g, p))) throw new NardyError(409, "taken");
@@ -374,6 +406,26 @@ export async function getGame(p: NardyPlayer, id: string) {
   return view(g, color);
 }
 
+function botPlayer(g: Loaded, color: Color) {
+  const me = color === 0 ? g.white : g.black;
+  const rating = g.botRating ?? me?.rating ?? 1000;
+  const seed = [...(g.botName ?? "x")].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+  return {
+    id: `cpu_${g.id}`,
+    name: g.botName ?? "Jasur_27",
+    username: null,
+    photoUrl: null,
+    rating,
+    league: leagueOf(rating).key,
+    city: seed % 3 === 0 ? UZ_CITIES[seed % UZ_CITIES.length].key : (me?.city ?? "tashkent"),
+    country: "UZ",
+    games: 20 + (seed % 300),
+    wins: 10 + (seed % 150),
+    losses: 10 + (seed % 140),
+    streak: seed % 4,
+  };
+}
+
 function view(g: Loaded, color: Color) {
   const opp = color === 0 ? g.black : g.white;
   return {
@@ -389,7 +441,7 @@ function view(g: Loaded, color: Color) {
     events: (g.events as unknown as TurnEvent[] | null) ?? [],
     turnDeadline: g.mode === "pvp" && g.turnStartedAt ? g.turnStartedAt.getTime() + TURN_SECONDS * 1000 : null,
     serverNow: Date.now(),
-    opponent: g.mode === "bot" ? null : opp ? publicPlayer(opp) : null,
+    opponent: g.mode === "bot" ? botPlayer(g, color) : opp ? publicPlayer(opp) : null,
     me: publicPlayer(color === 0 ? g.white! : g.black!),
     winnerColor: g.winnerColor,
     winPoints: g.winPoints,

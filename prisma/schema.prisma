@@ -1414,6 +1414,9 @@ model NardyGame {
   /// "bot" | "pvp"
   mode          String
   botLevel      Int?         @map("bot_level")
+  /// display name and rating shown for the computer opponent
+  botName       String?      @map("bot_name")
+  botRating     Int?         @map("bot_rating")
   /// "waiting" | "active" | "finished" | "cancelled"
   status        String
   code          String?      @unique

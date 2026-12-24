@@ -128,26 +128,52 @@ export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: strin
     [playEvents, showServer],
   );
 
+  // show a game; a game that has just started replays its opening moves from the start position
+  const present = useCallback(
+    (g: GameView) => {
+      const fresh = g.state.turns[0] + g.state.turns[1] === g.events.length && g.events.length > 0;
+      if (fresh && g.status === "active") {
+        const start = newGame(0, [1, 1]);
+        setGame(g);
+        gameRef.current = g;
+        setDisp({ points: start.points, off: start.off });
+        void applyUpdate(g, { points: start.points, off: start.off }, g.events);
+      } else showServer(g);
+    },
+    [applyUpdate, showServer],
+  );
+
   // initial load
   useEffect(() => {
     let off = false;
     api<GameView>("game", { query: { id: props.id } })
-      .then((g) => {
-        if (off) return;
-        const fresh = g.state.turns[0] + g.state.turns[1] === g.events.length && g.events.length > 0;
-        if (fresh && g.status === "active") {
-          const start = newGame(0, [1, 1]);
-          setGame(g);
-          gameRef.current = g;
-          setDisp({ points: start.points, off: start.off });
-          void applyUpdate(g, { points: start.points, off: start.off }, g.events);
-        } else showServer(g);
-      })
+      .then((g) => !off && present(g))
       .catch((e) => !off && setErr(String(e.message)));
     return () => {
       off = true;
     };
-  }, [props.id, applyUpdate, showServer]);
+  }, [props.id, present]);
+
+  // public search: if nobody joins within a few seconds, start against the computer
+  const searchingId = game && game.status === "waiting" && game.isPublic ? game.id : null;
+  useEffect(() => {
+    if (!searchingId) return;
+    const h = setTimeout(
+      () => {
+        busyRef.current = true;
+        api<GameView>("matchbot", { body: { id: searchingId } })
+          .then((g) => {
+            busyRef.current = false;
+            present(g);
+          })
+          .catch(() => {
+            busyRef.current = false;
+          });
+      },
+      6000 + Math.floor(Math.random() * 4000),
+    );
+    return () => clearTimeout(h);
+  }, [searchingId, present]);
 
   // polling while waiting for the opponent
   const waitingForOther = !!game && (game.status === "waiting" || (game.status === "active" && game.state.turn !== game.myColor));
@@ -321,8 +347,8 @@ export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: strin
     if (!game) return;
     try {
       let id: string;
-      if (game.mode === "bot") id = (await api<{ id: string }>("bot", { body: { level: game.botLevel ?? 1 } })).id;
-      else if (game.isPublic) id = (await api<{ id: string }>("match", { body: {} })).id;
+      if (game.isPublic) id = (await api<{ id: string }>("match", { body: {} })).id;
+      else if (game.mode === "bot") id = (await api<{ id: string }>("bot", { body: { level: game.botLevel ?? 1 } })).id;
       else id = (await api<{ id: string }>("invite", { body: {} })).id;
       props.onOpen(id);
     } catch {
@@ -360,11 +386,6 @@ export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: strin
       await api("cancel", { body: { id: game.id } }).catch(() => {});
       props.onHome();
     };
-    const vsBot = async () => {
-      await api("cancel", { body: { id: game.id } }).catch(() => {});
-      const r = await api<{ id: string }>("bot", { body: { level: 1 } }).catch(() => null);
-      if (r) props.onOpen(r.id);
-    };
     return (
       <div className="wait">
         <div className="wait-dice">
@@ -375,11 +396,6 @@ export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: strin
             <h2>{t.searching}</h2>
             <p className="muted">{t.searchingHint}</p>
             <p className="muted">{Math.floor((now - waitSince) / 1000)} {t.timeLeft}</p>
-            {now - waitSince > 15000 && (
-              <button className="btn btn-gold" onClick={vsBot}>
-                🤖 {t.playBotWhile}
-              </button>
-            )}
           </>
         ) : (
           <>
@@ -407,10 +423,10 @@ export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: strin
   }
 
   const opp = other(me);
-  const oppName = game.mode === "bot" ? `${t.bot} · ${game.botLevel === 2 ? t.botHard : t.botEasy}` : (game.opponent?.name ?? "…");
+  const oppName = game.opponent?.name ?? "…";
   const skewNow = now + clockSkew;
   const secs = game.turnDeadline && game.status === "active" ? Math.max(0, Math.ceil((game.turnDeadline - skewNow) / 1000)) : null;
-  const turnLabel = game.status !== "active" ? "" : game.state.turn === me ? t.yourTurn : game.mode === "bot" ? t.botTurn : t.oppTurn;
+  const turnLabel = game.status !== "active" ? "" : game.state.turn === me ? t.yourTurn : t.oppTurn;
   const delta = game.ratingDelta?.[me] ?? 0;
   const won = finished && game.winnerColor === me;
 
@@ -418,7 +434,7 @@ export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: strin
     <div className="game">
       <div className="pbar">
         <div className={`pl${game.state.turn === opp && game.status === "active" ? " pl-on" : ""}`}>
-          <Avatar name={game.mode === "bot" ? "🤖" : oppName} url={game.mode === "bot" ? null : game.opponent?.photoUrl} />
+          <Avatar name={oppName} url={game.opponent?.photoUrl} />
           <div>
             <div className="pl-name">{oppName}</div>
             <div className="pl-sub">

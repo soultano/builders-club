@@ -56,7 +56,13 @@ export function NardyApp() {
           try {
             const r = await api<{ id: string }>("join", { body: { code: join } });
             return setScreen({ name: "game", id: r.id });
-          } catch {}
+          } catch (e) {
+            const code = e instanceof Error ? e.message : "";
+            const d = DICT[lc.startsWith("uz") ? "uz" : "ru"];
+            const msg = code === "in_game" ? d.joinInGame : code === "taken" ? d.joinTaken : d.joinBad;
+            if (w.showAlert) w.showAlert(msg);
+            else alert(msg);
+          }
         }
         if (gameId) return setScreen({ name: "game", id: gameId });
         setScreen(p.me.country ? { name: "home" } : { name: "location" });
@@ -249,7 +255,7 @@ function Home({ t, lang, me, onOpen, onLocation }: { t: Dict; lang: Lang; me: Pr
       </button>
       <div className="row2">
         <button className="cta" disabled={busy} onClick={() => setBotPick((x) => !x)}>
-          <span className="cta-ico">🤖</span>
+          <span className="cta-ico">🎯</span>
           <b>{t.playBot}</b>
         </button>
         <button className="cta" disabled={busy} onClick={() => run("invite", {})}>

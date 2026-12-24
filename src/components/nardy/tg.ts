@@ -10,6 +10,7 @@ type WebApp = {
   disableVerticalSwipes?(): void;
   openTelegramLink(url: string): void;
   showConfirm?(msg: string, cb: (ok: boolean) => void): void;
+  showAlert?(msg: string, cb?: () => void): void;
   HapticFeedback?: { impactOccurred(s: "light" | "medium" | "heavy"): void; notificationOccurred(s: "success" | "error" | "warning"): void };
   BackButton?: { show(): void; hide(): void; onClick(cb: () => void): void; offClick(cb: () => void): void };
   version?: string;

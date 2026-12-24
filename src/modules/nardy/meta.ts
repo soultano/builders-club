@@ -86,3 +86,21 @@ export function normalizeCity(input: string): string | null {
 export const NARDY_BOT = "Narrdibot";
 export const inviteLink = (code: string) => `https://t.me/${NARDY_BOT}?start=g_${code}`;
 export const referralLink = (tgId: string | number) => `https://t.me/${NARDY_BOT}?start=r_${tgId}`;
+
+/** Display names for the computer opponent: Uzbek first names in Latin script with digits. */
+const OPP_NAMES = [
+  "Jasur", "Sardor", "Bekzod", "Aziz", "Rustam", "Otabek", "Jahongir", "Sherzod", "Doniyor", "Bobur",
+  "Javohir", "Shoxrux", "Ulugbek", "Farrux", "Akmal", "Sanjar", "Islom", "Abdulla", "Timur", "Diyor",
+  "Asadbek", "Muhammadali", "Behruz", "Elyor", "Nodir", "Ravshan", "Anvar", "Zafar", "Shavkat", "Alisher",
+  "Dilnoza", "Madina", "Nilufar", "Gulnora", "Sevara", "Shahzoda", "Malika", "Kamola", "Zarina", "Mohira",
+];
+export function opponentName(rand: (n: number) => number): string {
+  const n = OPP_NAMES[rand(OPP_NAMES.length)];
+  const style = rand(5);
+  const num2 = String(rand(100)).padStart(2, "0");
+  if (style === 0) return `${n}_${num2}`;
+  if (style === 1) return `${n}${num2}`;
+  if (style === 2) return `${n.toLowerCase()}${1985 + rand(24)}`;
+  if (style === 3) return `${n}_${["uz", "tash", "pro", "07", "99"][rand(5)]}${rand(10)}`;
+  return `${n.toLowerCase()}_${rand(1000)}`;
+}

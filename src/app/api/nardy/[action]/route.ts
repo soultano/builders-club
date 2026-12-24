@@ -9,6 +9,7 @@ import {
   getGame,
   joinByCode,
   leaderboard,
+  matchBot,
   profile,
   resign,
   setLocation,
@@ -52,6 +53,8 @@ async function run(req: Request, action: string) {
       const { level } = z.object({ level: z.union([z.literal(1), z.literal(2)]) }).parse(body);
       return { id: await startBotGame(p, level) };
     }
+    case "POST matchbot":
+      return matchBot(p, Id.parse(body).id);
     case "POST match":
       return { id: await findMatch(p) };
     case "POST invite":
