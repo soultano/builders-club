@@ -43,7 +43,8 @@ export async function POST(req: Request) {
   const who = identify(b.initData, b.game);
   if (!who) return json({ ok: false, error: "unauthorized" }, 401);
   const tgId = BigInt(who.user.id);
-  const lang = (b.lang ?? who.user.language_code ?? "").startsWith("uz") ? "uz" : "ru";
+  const lc = b.lang ?? who.user.language_code ?? "";
+  const lang = lc.startsWith("uz") ? "uz" : lc.startsWith("en") ? "en" : "ru";
   try {
     if (b.action === "played") {
       await recordPlay(tgId, who.game, true, who.user.start_param);

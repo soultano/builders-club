@@ -201,3 +201,9 @@ button.invite { width: 100%; text-align: left; border-color: rgba(227, 178, 60, 
 .fr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .fr-list li { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 10px; }
 .fr-ok { font-size: 12px; font-weight: 700; color: var(--green); }
+
+/* language */
+.langs { display: inline-flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 3px; align-self: center; }
+.lang { border: none; background: transparent; border-radius: 9px; padding: 7px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.lang-on { background: var(--gold); color: #2a1a05; }
+.lang-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 4px 2px; }

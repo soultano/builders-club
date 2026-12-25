@@ -39,3 +39,22 @@ export function TitleTag({ title, lang }: { title: string | null | undefined; la
     </span>
   );
 }
+
+const LANGS: { key: Lang; label: string }[] = [
+  { key: "uz", label: "Oʻzbekcha" },
+  { key: "ru", label: "Русский" },
+  { key: "en", label: "English" },
+];
+
+/** Language switcher: Uzbek, Russian, English. */
+export function LangSwitch({ lang, onChange }: { lang: Lang; onChange: (l: Lang) => void }) {
+  return (
+    <div className="langs" role="radiogroup">
+      {LANGS.map((l) => (
+        <button key={l.key} role="radio" aria-checked={l.key === lang} className={`lang${l.key === lang ? " lang-on" : ""}`} onClick={() => onChange(l.key)}>
+          {l.label}
+        </button>
+      ))}
+    </div>
+  );
+}

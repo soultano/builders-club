@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { cityName, COUNTRIES, countryName, friendTitle, NARDY_BOT, UZ_CITIES } from "@/modules/nardy/meta";
+import { cityName, COUNTRIES, countryName, friendTitle, langOf, NARDY_BOT, UZ_CITIES } from "@/modules/nardy/meta";
 import type { leaderboard, profile } from "@/modules/nardy/service";
 import { GameScreen, LeagueProgress } from "./GameScreen";
 import { DICT, type Dict, type Lang } from "./i18n";
@@ -9,7 +9,7 @@ import { api, haptic, webApp } from "./tg";
 import { Friends } from "./Friends";
 import { Logo, LogoMark } from "./Logo";
 import { OurGames } from "./OurGames";
-import { Avatar, LeagueBadge, TitleTag } from "./ui";
+import { Avatar, LangSwitch, LeagueBadge, TitleTag } from "./ui";
 
 type Profile = Awaited<ReturnType<typeof profile>>;
 type Board = Awaited<ReturnType<typeof leaderboard>>;
@@ -25,6 +25,12 @@ export function NardyApp() {
     const p = await api<Profile>("me");
     setMe(p);
     return p;
+  }, []);
+
+  const changeLang = useCallback((l: Lang) => {
+    setLang(l);
+    haptic("light");
+    void api("lang", { body: { lang: l } }).catch(() => {});
   }, []);
 
   const goHome = useCallback(() => {
@@ -54,9 +60,10 @@ export function NardyApp() {
         if (w.isVersionAtLeast?.("7.7")) w.disableVerticalSwipes?.();
       } catch {}
       const lc = w.initDataUnsafe.user?.language_code ?? "";
-      setLang(lc.startsWith("uz") ? "uz" : "ru");
+      setLang(langOf(lc));
       try {
         const p = await loadMe();
+        setLang(p.lang);
         const q = new URLSearchParams(window.location.search);
         const sp = w.initDataUnsafe.start_param ?? "";
         const join = q.get("join") ?? (/^g_[A-Z0-9]{6}$/.test(sp) ? sp.slice(2) : null);
@@ -67,7 +74,7 @@ export function NardyApp() {
             return setScreen({ name: "game", id: r.id });
           } catch (e) {
             const code = e instanceof Error ? e.message : "";
-            const d = DICT[lc.startsWith("uz") ? "uz" : "ru"];
+            const d = DICT[p.lang];
             const msg = code === "in_game" ? d.joinInGame : code === "taken" ? d.joinTaken : d.joinBad;
             if (w.showAlert) w.showAlert(msg);
             else alert(msg);
@@ -121,6 +128,7 @@ export function NardyApp() {
       <Location
         t={t}
         lang={lang}
+        onLang={changeLang}
         initial={me.me}
         onSaved={(p) => {
           setMe(p);
@@ -151,11 +159,24 @@ export function NardyApp() {
       onOpen={(id) => setScreen({ name: "game", id })}
       onLocation={() => setScreen({ name: "location" })}
       onFriends={() => setScreen({ name: "friends" })}
+      onLang={changeLang}
     />
   );
 }
 
-function Location({ t, lang, initial, onSaved }: { t: Dict; lang: Lang; initial: Profile["me"]; onSaved: (p: Profile) => void }) {
+function Location({
+  t,
+  lang,
+  onLang,
+  initial,
+  onSaved,
+}: {
+  t: Dict;
+  lang: Lang;
+  onLang: (l: Lang) => void;
+  initial: Profile["me"];
+  onSaved: (p: Profile) => void;
+}) {
   const [country, setCountry] = useState(initial.country ?? "UZ");
   const [city, setCity] = useState(initial.city ?? "");
   const [busy, setBusy] = useState(false);
@@ -171,6 +192,7 @@ function Location({ t, lang, initial, onSaved }: { t: Dict; lang: Lang; initial:
   };
   return (
     <div className="page">
+      <LangSwitch lang={lang} onChange={onLang} />
       <div className="logo">📍</div>
       <h1>{t.whereFrom}</h1>
       <p className="muted">{t.whereHint}</p>
@@ -220,6 +242,7 @@ function Home({
   onOpen,
   onLocation,
   onFriends,
+  onLang,
 }: {
   t: Dict;
   lang: Lang;
@@ -227,6 +250,7 @@ function Home({
   onOpen: (id: string) => void;
   onLocation: () => void;
   onFriends: () => void;
+  onLang: (l: Lang) => void;
 }) {
   const [scope, setScope] = useState<"city" | "country" | "world">(me.me.city ? "city" : "world");
   const [board, setBoard] = useState<Board | null>(null);
@@ -395,6 +419,11 @@ function Home({
           </ol>
         )}
         {board?.myPlace && board.myPlace > 50 && <p className="muted">#{board.myPlace} — {t.you}</p>}
+      </div>
+
+      <div className="lang-row">
+        <span className="muted">🌐 {t.language}</span>
+        <LangSwitch lang={lang} onChange={onLang} />
       </div>
     </div>
   );

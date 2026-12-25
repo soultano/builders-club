@@ -14,6 +14,7 @@ import {
   matchBot,
   profile,
   resign,
+  setLang,
   setLocation,
   startBotGame,
   submitTurn,
@@ -49,6 +50,11 @@ async function run(req: Request, action: string) {
     case "POST location": {
       const b = z.object({ country: z.string().max(8), city: z.string().max(60) }).parse(body);
       return profile(await setLocation(p, b.country, b.city));
+    }
+    case "POST lang": {
+      const { lang } = z.object({ lang: z.enum(["ru", "uz", "en"]) }).parse(body);
+      await setLang(p, lang);
+      return { ok: true };
     }
     case "GET friends":
       return friendsList(p);

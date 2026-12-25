@@ -32,7 +32,7 @@ export type XpromoCard = {
 };
 
 /** Cards of the other games for `game`, with what the player did there. */
-export async function status(tgId: bigint, game: XpromoGame, lang: "ru" | "uz") {
+export async function status(tgId: bigint, game: XpromoGame, lang: "ru" | "uz" | "en") {
   const [plays, claims, nardyMain] = await Promise.all([
     db.xpromoPlay.findMany({ where: { tgId } }),
     db.xpromoClaim.findMany({ where: { tgId, game } }),

@@ -10,11 +10,11 @@ export type GameInfo = {
   origin: string;
   /** Bot opens its Main Mini App from `?startapp=` links */
   startapp: boolean;
-  title: { ru: string; uz: string };
+  title: { ru: string; uz: string; en: string };
   /** short pitch for the card in the other games */
-  pitch: { ru: string; uz: string };
+  pitch: { ru: string; uz: string; en: string };
   /** what counts as "played": one finished round of this kind */
-  round: { ru: string; uz: string };
+  round: { ru: string; uz: string; en: string };
   emoji: string;
 };
 
@@ -24,9 +24,9 @@ export const GAMES: Record<XpromoGame, GameInfo> = {
     bot: "Narrdibot",
     origin: "https://claudebro.uz",
     startapp: false,
-    title: { ru: "Нарды", uz: "Nard" },
-    pitch: { ru: "Длинные нарды с живыми соперниками", uz: "Jonli raqiblar bilan uzun nard" },
-    round: { ru: "сыграйте партию", uz: "bitta o‘yin o‘ynang" },
+    title: { ru: "Нарды", uz: "Nard", en: "Nardy" },
+    pitch: { ru: "Длинные нарды с живыми соперниками", uz: "Jonli raqiblar bilan uzun nard", en: "Long backgammon with live opponents" },
+    round: { ru: "сыграйте партию", uz: "bitta o‘yin o‘ynang", en: "play one game" },
     emoji: "🎲",
   },
   shirin: {
@@ -34,9 +34,9 @@ export const GAMES: Record<XpromoGame, GameInfo> = {
     bot: "shirinbozor_bot",
     origin: "https://shirin-bozor.vercel.app",
     startapp: true,
-    title: { ru: "Shirin Bozor", uz: "Shirin Bozor" },
-    pitch: { ru: "Три в ряд на восточном базаре", uz: "Sharq bozorida uchtasini yig‘ing" },
-    round: { ru: "сыграйте уровень", uz: "bitta bosqich o‘ynang" },
+    title: { ru: "Shirin Bozor", uz: "Shirin Bozor", en: "Shirin Bozor" },
+    pitch: { ru: "Три в ряд на восточном базаре", uz: "Sharq bozorida uchtasini yig‘ing", en: "Match-3 at an eastern bazaar" },
+    round: { ru: "сыграйте уровень", uz: "bitta bosqich o‘ynang", en: "play one level" },
     emoji: "🍬",
   },
   mahjong: {
@@ -44,9 +44,9 @@ export const GAMES: Record<XpromoGame, GameInfo> = {
     bot: "Mahjongg_bot",
     origin: "https://mahjong-pairs.vercel.app",
     startapp: true,
-    title: { ru: "Маджонг", uz: "Mahjong" },
-    pitch: { ru: "Найди пару: спокойный пасьянс", uz: "Juftini top: sokin pasyans" },
-    round: { ru: "разложите одну раскладку", uz: "bitta tartibni yeching" },
+    title: { ru: "Маджонг", uz: "Mahjong", en: "Mahjong" },
+    pitch: { ru: "Найди пару: спокойный пасьянс", uz: "Juftini top: sokin pasyans", en: "Find the pairs: a calm solitaire" },
+    round: { ru: "разложите одну раскладку", uz: "bitta tartibni yeching", en: "clear one board" },
     emoji: "🀄",
   },
   warhummer: {
@@ -54,9 +54,9 @@ export const GAMES: Record<XpromoGame, GameInfo> = {
     bot: "WarhummerBot",
     origin: "https://warhummer.vercel.app",
     startapp: true,
-    title: { ru: "Warhummer", uz: "Warhummer" },
-    pitch: { ru: "Космодесант против орды нечисти", uz: "Koinot desanti yovuz qo‘shinga qarshi" },
-    round: { ru: "сходите в одну вылазку", uz: "bitta reydga chiqing" },
+    title: { ru: "Warhummer", uz: "Warhummer", en: "Warhummer" },
+    pitch: { ru: "Космодесант против орды нечисти", uz: "Koinot desanti yovuz qo‘shinga qarshi", en: "Space marines against a monster horde" },
+    round: { ru: "сходите в одну вылазку", uz: "bitta reydga chiqing", en: "go on one raid" },
     emoji: "🛡️",
   },
   garden: {
@@ -64,9 +64,9 @@ export const GAMES: Record<XpromoGame, GameInfo> = {
     bot: "gardenwarfare_bot",
     origin: "https://arbuz-rubezh.vercel.app",
     startapp: true,
-    title: { ru: "Грядочные войны", uz: "Polizdagi urush" },
-    pitch: { ru: "Защити дачу от овощей-мутантов", uz: "Dachani mutant sabzavotlardan himoya qil" },
-    round: { ru: "пройдите один забег", uz: "bitta o‘yinni o‘ting" },
+    title: { ru: "Грядочные войны", uz: "Polizdagi urush", en: "Garden Wars" },
+    pitch: { ru: "Защити дачу от овощей-мутантов", uz: "Dachani mutant sabzavotlardan himoya qil", en: "Defend the garden from mutant veggies" },
+    round: { ru: "пройдите один забег", uz: "bitta o‘yinni o‘ting", en: "finish one run" },
     emoji: "🍉",
   },
 };

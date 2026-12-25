@@ -1,14 +1,28 @@
 /** Leagues, rating rules and city/country lists. Shared by server and client. */
 
+export type Lang = "ru" | "uz" | "en";
+/** Telegram language_code → game language: Uzbek, Russian for the CIS, English for everyone else. */
+export function langOf(code: string | null | undefined): Lang {
+  const c = (code ?? "").toLowerCase();
+  if (c.startsWith("uz")) return "uz";
+  if (/^(ru|uk|be|kk|ky|tg|az|hy|ka|tk)/.test(c)) return "ru";
+  return "en";
+}
+
+/** The language the player chose in the game, else the one of their Telegram app. */
+export function playerLang(p: { uiLang?: string | null; lang?: string | null }): Lang {
+  return p.uiLang === "ru" || p.uiLang === "uz" || p.uiLang === "en" ? p.uiLang : langOf(p.lang);
+}
+
 export const START_RATING = 1000;
 export const TURN_SECONDS = 60;
 
 export const LEAGUES = [
-  { key: "bronze", min: 0, color: "#c07a3e", ru: "Бронза", uz: "Bronza" },
-  { key: "silver", min: 1100, color: "#9aa7b4", ru: "Серебро", uz: "Kumush" },
-  { key: "gold", min: 1250, color: "#e3b23c", ru: "Золото", uz: "Oltin" },
-  { key: "diamond", min: 1450, color: "#5ec8f2", ru: "Алмаз", uz: "Olmos" },
-  { key: "legend", min: 1700, color: "#b56cff", ru: "Легенда", uz: "Afsona" },
+  { key: "bronze", min: 0, color: "#c07a3e", ru: "Бронза", uz: "Bronza", en: "Bronze" },
+  { key: "silver", min: 1100, color: "#9aa7b4", ru: "Серебро", uz: "Kumush", en: "Silver" },
+  { key: "gold", min: 1250, color: "#e3b23c", ru: "Золото", uz: "Oltin", en: "Gold" },
+  { key: "diamond", min: 1450, color: "#5ec8f2", ru: "Алмаз", uz: "Olmos", en: "Diamond" },
+  { key: "legend", min: 1700, color: "#b56cff", ru: "Легенда", uz: "Afsona", en: "Legend" },
 ] as const;
 
 export function leagueOf(rating: number) {
@@ -33,9 +47,9 @@ export const REFERRAL_GAMES = 3;
 
 /** Titles for inviting friends: shown next to the name everywhere, with a one-time rating bonus. */
 export const FRIEND_TITLES = [
-  { key: "t1", need: 3, bonus: 25, icon: "🎖", ru: "Заводила", uz: "Tashabbuskor" },
-  { key: "t2", need: 10, bonus: 75, icon: "🏅", ru: "Душа компании", uz: "Davra ko‘rki" },
-  { key: "t3", need: 25, bonus: 200, icon: "👑", ru: "Аксакал", uz: "Oqsoqol" },
+  { key: "t1", need: 3, bonus: 25, icon: "🎖", ru: "Заводила", uz: "Tashabbuskor", en: "Ringleader" },
+  { key: "t2", need: 10, bonus: 75, icon: "🏅", ru: "Душа компании", uz: "Davra ko‘rki", en: "Life of the party" },
+  { key: "t3", need: 25, bonus: 200, icon: "👑", ru: "Аксакал", uz: "Oqsoqol", en: "Aksakal" },
 ] as const;
 
 export function friendTitle(friends: number) {
@@ -45,46 +59,46 @@ export function friendTitle(friends: number) {
   return { cur, next };
 }
 
-export const UZ_CITIES: { key: string; ru: string; uz: string }[] = [
-  { key: "tashkent", ru: "Ташкент", uz: "Toshkent" },
-  { key: "samarkand", ru: "Самарканд", uz: "Samarqand" },
-  { key: "bukhara", ru: "Бухара", uz: "Buxoro" },
-  { key: "andijan", ru: "Андижан", uz: "Andijon" },
-  { key: "namangan", ru: "Наманган", uz: "Namangan" },
-  { key: "fergana", ru: "Фергана", uz: "Farg‘ona" },
-  { key: "nukus", ru: "Нукус", uz: "Nukus" },
-  { key: "karshi", ru: "Карши", uz: "Qarshi" },
-  { key: "kokand", ru: "Коканд", uz: "Qo‘qon" },
-  { key: "termez", ru: "Термез", uz: "Termiz" },
-  { key: "jizzakh", ru: "Джизак", uz: "Jizzax" },
-  { key: "urgench", ru: "Ургенч", uz: "Urganch" },
-  { key: "navoi", ru: "Навои", uz: "Navoiy" },
-  { key: "gulistan", ru: "Гулистан", uz: "Guliston" },
-  { key: "chirchik", ru: "Чирчик", uz: "Chirchiq" },
-  { key: "margilan", ru: "Маргилан", uz: "Marg‘ilon" },
-  { key: "angren", ru: "Ангрен", uz: "Angren" },
-  { key: "almalyk", ru: "Алмалык", uz: "Olmaliq" },
+export const UZ_CITIES: { key: string; ru: string; uz: string; en: string }[] = [
+  { key: "tashkent", ru: "Ташкент", uz: "Toshkent", en: "Tashkent" },
+  { key: "samarkand", ru: "Самарканд", uz: "Samarqand", en: "Samarkand" },
+  { key: "bukhara", ru: "Бухара", uz: "Buxoro", en: "Bukhara" },
+  { key: "andijan", ru: "Андижан", uz: "Andijon", en: "Andijan" },
+  { key: "namangan", ru: "Наманган", uz: "Namangan", en: "Namangan" },
+  { key: "fergana", ru: "Фергана", uz: "Farg‘ona", en: "Fergana" },
+  { key: "nukus", ru: "Нукус", uz: "Nukus", en: "Nukus" },
+  { key: "karshi", ru: "Карши", uz: "Qarshi", en: "Karshi" },
+  { key: "kokand", ru: "Коканд", uz: "Qo‘qon", en: "Kokand" },
+  { key: "termez", ru: "Термез", uz: "Termiz", en: "Termez" },
+  { key: "jizzakh", ru: "Джизак", uz: "Jizzax", en: "Jizzakh" },
+  { key: "urgench", ru: "Ургенч", uz: "Urganch", en: "Urgench" },
+  { key: "navoi", ru: "Навои", uz: "Navoiy", en: "Navoi" },
+  { key: "gulistan", ru: "Гулистан", uz: "Guliston", en: "Gulistan" },
+  { key: "chirchik", ru: "Чирчик", uz: "Chirchiq", en: "Chirchik" },
+  { key: "margilan", ru: "Маргилан", uz: "Marg‘ilon", en: "Margilan" },
+  { key: "angren", ru: "Ангрен", uz: "Angren", en: "Angren" },
+  { key: "almalyk", ru: "Алмалык", uz: "Olmaliq", en: "Almalyk" },
 ];
 
-export const COUNTRIES: { key: string; ru: string; uz: string; flag: string }[] = [
-  { key: "UZ", ru: "Узбекистан", uz: "O‘zbekiston", flag: "🇺🇿" },
-  { key: "KZ", ru: "Казахстан", uz: "Qozog‘iston", flag: "🇰🇿" },
-  { key: "KG", ru: "Кыргызстан", uz: "Qirg‘iziston", flag: "🇰🇬" },
-  { key: "TJ", ru: "Таджикистан", uz: "Tojikiston", flag: "🇹🇯" },
-  { key: "TM", ru: "Туркменистан", uz: "Turkmaniston", flag: "🇹🇲" },
-  { key: "RU", ru: "Россия", uz: "Rossiya", flag: "🇷🇺" },
-  { key: "AZ", ru: "Азербайджан", uz: "Ozarbayjon", flag: "🇦🇿" },
-  { key: "TR", ru: "Турция", uz: "Turkiya", flag: "🇹🇷" },
-  { key: "OTHER", ru: "Другая страна", uz: "Boshqa davlat", flag: "🌍" },
+export const COUNTRIES: { key: string; ru: string; uz: string; en: string; flag: string }[] = [
+  { key: "UZ", ru: "Узбекистан", uz: "O‘zbekiston", en: "Uzbekistan", flag: "🇺🇿" },
+  { key: "KZ", ru: "Казахстан", uz: "Qozog‘iston", en: "Kazakhstan", flag: "🇰🇿" },
+  { key: "KG", ru: "Кыргызстан", uz: "Qirg‘iziston", en: "Kyrgyzstan", flag: "🇰🇬" },
+  { key: "TJ", ru: "Таджикистан", uz: "Tojikiston", en: "Tajikistan", flag: "🇹🇯" },
+  { key: "TM", ru: "Туркменистан", uz: "Turkmaniston", en: "Turkmenistan", flag: "🇹🇲" },
+  { key: "RU", ru: "Россия", uz: "Rossiya", en: "Russia", flag: "🇷🇺" },
+  { key: "AZ", ru: "Азербайджан", uz: "Ozarbayjon", en: "Azerbaijan", flag: "🇦🇿" },
+  { key: "TR", ru: "Турция", uz: "Turkiya", en: "Turkey", flag: "🇹🇷" },
+  { key: "OTHER", ru: "Другая страна", uz: "Boshqa davlat", en: "Other country", flag: "🌍" },
 ];
 
-export function cityName(city: string | null | undefined, lang: "ru" | "uz"): string {
+export function cityName(city: string | null | undefined, lang: Lang): string {
   if (!city) return "—";
   const c = UZ_CITIES.find((x) => x.key === city);
   return c ? c[lang] : city;
 }
 
-export function countryName(code: string | null | undefined, lang: "ru" | "uz"): string {
+export function countryName(code: string | null | undefined, lang: Lang): string {
   const c = COUNTRIES.find((x) => x.key === code);
   return c ? `${c.flag} ${c[lang]}` : "🌍";
 }
@@ -94,7 +108,7 @@ export function normalizeCity(input: string): string | null {
   const s = input.trim().replace(/\s+/g, " ").slice(0, 40);
   if (s.length < 2) return null;
   const lower = s.toLowerCase();
-  const hit = UZ_CITIES.find((c) => c.key === lower || c.ru.toLowerCase() === lower || c.uz.toLowerCase() === lower);
+  const hit = UZ_CITIES.find((c) => c.key === lower || c.ru.toLowerCase() === lower || c.uz.toLowerCase() === lower || c.en.toLowerCase() === lower);
   if (hit) return hit.key;
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

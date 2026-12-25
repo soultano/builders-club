@@ -2,7 +2,7 @@ import "server-only";
 import type { NardyPlayer } from "@/generated/prisma/client";
 import { nardyBotToken } from "./auth";
 import { recordPlay } from "@/modules/xpromo/service";
-import { FRIEND_TITLES, REFERRAL_BONUS, REFERRAL_GAMES, referralLink } from "./meta";
+import { FRIEND_TITLES, playerLang, REFERRAL_BONUS, REFERRAL_GAMES, referralLink, type Lang } from "./meta";
 
 let mainAppCache: { value: boolean; at: number } | null = null;
 /** Whether @BotFather has the bot's Main Mini App enabled (cached for 10 minutes). */
@@ -39,46 +39,66 @@ export function shareUrl(link: string, text: string) {
   return `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
 }
 
+const pick = (lang: Lang, v: Record<Lang, string>) => v[lang];
+
 export async function notifyInviteAccepted(inviter: NardyPlayer, friend: NardyPlayer, gameId: string) {
-  const ru = !inviter.lang?.startsWith("uz");
-  const text = ru
-    ? `🎲 <b>${esc(friend.firstName)}</b> принял(а) ваш вызов! Партия уже идёт.`
-    : `🎲 <b>${esc(friend.firstName)}</b> chaqiruvingizni qabul qildi! O‘yin boshlandi.`;
+  const l = playerLang(inviter);
+  const name = `<b>${esc(friend.firstName)}</b>`;
   await tgNardy("sendMessage", {
     chat_id: inviter.tgId.toString(),
-    text,
+    text: pick(l, {
+      ru: `🎲 ${name} принял(а) ваш вызов! Партия уже идёт.`,
+      uz: `🎲 ${name} chaqiruvingizni qabul qildi! O‘yin boshlandi.`,
+      en: `🎲 ${name} accepted your challenge! The game is on.`,
+    }),
     parse_mode: "HTML",
-    reply_markup: { inline_keyboard: [[{ text: ru ? "▶️ К доске" : "▶️ Taxtaga", web_app: { url: appUrl(`?game=${gameId}`) } }]] },
+    reply_markup: {
+      inline_keyboard: [[{ text: pick(l, { ru: "▶️ К доске", uz: "▶️ Taxtaga", en: "▶️ To the board" }), web_app: { url: appUrl(`?game=${gameId}`) } }]],
+    },
   });
 }
 
 export async function notifyReferralBonus(inviter: NardyPlayer, friend: NardyPlayer, title: (typeof FRIEND_TITLES)[number] | null) {
-  const ru = !inviter.lang?.startsWith("uz");
-  let text = ru
-    ? `🎁 Ваш друг <b>${esc(friend.firstName)}</b> сыграл ${REFERRAL_GAMES} партии. Вам +${REFERRAL_BONUS} к рейтингу! Друзей засчитано: ${inviter.friends}.`
-    : `🎁 Do‘stingiz <b>${esc(friend.firstName)}</b> ${REFERRAL_GAMES} ta o‘yin o‘ynadi. Sizga reytingga +${REFERRAL_BONUS}! Hisoblangan do‘stlar: ${inviter.friends}.`;
+  const l = playerLang(inviter);
+  const name = `<b>${esc(friend.firstName)}</b>`;
+  let text = pick(l, {
+    ru: `🎁 Ваш друг ${name} сыграл ${REFERRAL_GAMES} партии. Вам +${REFERRAL_BONUS} к рейтингу! Друзей засчитано: ${inviter.friends}.`,
+    uz: `🎁 Do‘stingiz ${name} ${REFERRAL_GAMES} ta o‘yin o‘ynadi. Sizga reytingga +${REFERRAL_BONUS}! Hisoblangan do‘stlar: ${inviter.friends}.`,
+    en: `🎁 Your friend ${name} has played ${REFERRAL_GAMES} games. You get +${REFERRAL_BONUS} rating! Friends counted: ${inviter.friends}.`,
+  });
   if (title)
-    text += ru
-      ? `\n\n${title.icon} Новое звание: <b>${title.ru}</b>! Ещё +${title.bonus} к рейтингу. Звание видят все соперники и весь рейтинг.`
-      : `\n\n${title.icon} Yangi unvon: <b>${title.uz}</b>! Yana reytingga +${title.bonus}. Unvonni barcha raqiblar va reyting ko‘radi.`;
+    text += pick(l, {
+      ru: `\n\n${title.icon} Новое звание: <b>${title.ru}</b>! Ещё +${title.bonus} к рейтингу. Звание видят все соперники и весь рейтинг.`,
+      uz: `\n\n${title.icon} Yangi unvon: <b>${title.uz}</b>! Yana reytingga +${title.bonus}. Unvonni barcha raqiblar va reyting ko‘radi.`,
+      en: `\n\n${title.icon} New title: <b>${title.en}</b>! Another +${title.bonus} rating. Every opponent and the whole leaderboard can see it.`,
+    });
   await tgNardy("sendMessage", {
     chat_id: inviter.tgId.toString(),
     text,
     parse_mode: "HTML",
-    reply_markup: { inline_keyboard: [[{ text: ru ? "👥 Мои друзья" : "👥 Do‘stlarim", web_app: { url: appUrl("?screen=friends") } }]] },
+    reply_markup: {
+      inline_keyboard: [[{ text: pick(l, { ru: "👥 Мои друзья", uz: "👥 Do‘stlarim", en: "👥 My friends" }), web_app: { url: appUrl("?screen=friends") } }]],
+    },
   });
 }
 
 /** The invited friend's welcome gift after their first games. */
 export async function notifyFriendGift(friend: NardyPlayer, inviter: NardyPlayer) {
-  const ru = !friend.lang?.startsWith("uz");
+  const l = playerLang(friend);
+  const name = `<b>${esc(inviter.firstName)}</b>`;
   await tgNardy("sendMessage", {
     chat_id: friend.tgId.toString(),
-    text: ru
-      ? `🎁 Подарок от <b>${esc(inviter.firstName)}</b>, который вас пригласил: +${REFERRAL_BONUS} к рейтингу! Позовите своих друзей — получите столько же за каждого.`
-      : `🎁 Sizni taklif qilgan <b>${esc(inviter.firstName)}</b>dan sovg‘a: reytingga +${REFERRAL_BONUS}! Do‘stlaringizni chaqiring — har biri uchun shuncha olasiz.`,
+    text: pick(l, {
+      ru: `🎁 Подарок от ${name}, который вас пригласил: +${REFERRAL_BONUS} к рейтингу! Позовите своих друзей — получите столько же за каждого.`,
+      uz: `🎁 Sizni taklif qilgan ${name}dan sovg‘a: reytingga +${REFERRAL_BONUS}! Do‘stlaringizni chaqiring — har biri uchun shuncha olasiz.`,
+      en: `🎁 A gift from ${name}, who invited you: +${REFERRAL_BONUS} rating! Invite your own friends and get the same for each of them.`,
+    }),
     parse_mode: "HTML",
-    reply_markup: { inline_keyboard: [[{ text: ru ? "👥 Позвать друзей" : "👥 Do‘stlarni chaqirish", web_app: { url: appUrl("?screen=friends") } }]] },
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: pick(l, { ru: "👥 Позвать друзей", uz: "👥 Do‘stlarni chaqirish", en: "👥 Invite friends" }), web_app: { url: appUrl("?screen=friends") } }],
+      ],
+    },
   });
 }
 
@@ -103,29 +123,34 @@ export async function handleNardyUpdate(update: { message?: Msg }, deps: {
   // came from the card of another of our games (t.me/Narrdibot?start=xp_<game>)
   if (payload?.startsWith("xp_")) await recordPlay(player.tgId, "nardy", false, payload).catch(() => {});
 
-  const ru = !(m.from.language_code ?? "").startsWith("uz");
+  const l = playerLang({ uiLang: player.uiLang, lang: m.from.language_code });
   const code = payload && /^g_([A-Z0-9]{6})$/.exec(payload)?.[1];
   const url = appUrl(code ? `?join=${code}` : "");
   const ref = referralLink(player.tgId.toString(), await hasMainApp());
   const welcome = code
-    ? ru
-      ? "🎲 Вас вызвали на партию в длинные нарды! Жмите кнопку — доска уже ждёт."
-      : "🎲 Sizni uzun nard o‘yiniga chaqirishdi! Tugmani bosing — taxta tayyor."
-    : ru
-      ? "🎲 <b>Нарды</b> — классические длинные нарды прямо в Telegram.\n\n• Соперник онлайн за пару секунд\n• Лиги: Бронза → Легенда\n• Рейтинг вашего города, страны и мира\n• Зовите друзей: +" +
-        REFERRAL_BONUS +
-        " к рейтингу вам и другу, звания «Заводила», «Душа компании», «Аксакал»"
-      : "🎲 <b>Nard</b> — klassik uzun nard Telegram ichida.\n\n• Onlayn raqib bir necha soniyada\n• Ligalar: Bronza → Afsona\n• Shahringiz, davlatingiz va dunyo reytingi\n• Do‘stlarni chaqiring: sizga va do‘stingizga reytingga +" +
-        REFERRAL_BONUS +
-        ", «Tashabbuskor», «Davra ko‘rki», «Oqsoqol» unvonlari";
+    ? pick(l, {
+        ru: "🎲 Вас вызвали на партию в длинные нарды! Жмите кнопку — доска уже ждёт.",
+        uz: "🎲 Sizni uzun nard o‘yiniga chaqirishdi! Tugmani bosing — taxta tayyor.",
+        en: "🎲 You've been challenged to a game of long backgammon! Tap the button, the board is ready.",
+      })
+    : pick(l, {
+        ru: `🎲 <b>Нарды</b> — классические длинные нарды прямо в Telegram.\n\n• Соперник онлайн за пару секунд\n• Лиги: Бронза → Легенда\n• Рейтинг вашего города, страны и мира\n• Зовите друзей: +${REFERRAL_BONUS} к рейтингу вам и другу, звания «Заводила», «Душа компании», «Аксакал»\n\nЯзык: русский, oʻzbekcha, English — меняется в игре.`,
+        uz: `🎲 <b>Nard</b> — klassik uzun nard Telegram ichida.\n\n• Onlayn raqib bir necha soniyada\n• Ligalar: Bronza → Afsona\n• Shahringiz, davlatingiz va dunyo reytingi\n• Do‘stlarni chaqiring: sizga va do‘stingizga reytingga +${REFERRAL_BONUS}, «Tashabbuskor», «Davra ko‘rki», «Oqsoqol» unvonlari\n\nTil: oʻzbekcha, русский, English — o‘yin ichida almashtiriladi.`,
+        en: `🎲 <b>Nardy</b>: classic long backgammon right in Telegram.\n\n• A live opponent in seconds\n• Leagues: Bronze → Legend\n• City, country and world rankings\n• Invite friends: +${REFERRAL_BONUS} rating for you and your friend, titles «Ringleader», «Life of the party», «Aksakal»\n\nLanguage: English, oʻzbekcha, русский; switch it in the game.`,
+      });
   await tgNardy("sendMessage", {
     chat_id: m.chat.id,
     text: welcome,
     parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
-        [{ text: ru ? "🎲 Играть" : "🎲 O‘ynash", web_app: { url } }],
-        [{ text: ru ? "👥 Позвать друга" : "👥 Do‘stni chaqirish", url: shareUrl(ref, ru ? "Сыграем в нарды? 🎲" : "Nard o‘ynaymizmi? 🎲") }],
+        [{ text: pick(l, { ru: "🎲 Играть", uz: "🎲 O‘ynash", en: "🎲 Play" }), web_app: { url } }],
+        [
+          {
+            text: pick(l, { ru: "👥 Позвать друга", uz: "👥 Do‘stni chaqirish", en: "👥 Invite a friend" }),
+            url: shareUrl(ref, pick(l, { ru: "Сыграем в нарды? 🎲", uz: "Nard o‘ynaymizmi? 🎲", en: "Fancy a game of nardy? 🎲" })),
+          },
+        ],
       ],
     },
   });

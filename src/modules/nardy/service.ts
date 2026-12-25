@@ -4,7 +4,7 @@ import { db } from "@/lib/database/client";
 import type { NardyGame, NardyPlayer, Prisma } from "@/generated/prisma/client";
 import { applyTurn, legalTurns, newGame, other, type Color, type NardyState, type Step } from "./engine";
 import { chooseTurn, type BotLevel } from "./bot";
-import { BOT_RATING, eloGain, FRIEND_TITLES, friendTitle, leagueOf, normalizeCity, opponentName, REFERRAL_BONUS, REFERRAL_GAMES, TURN_SECONDS, COUNTRIES, UZ_CITIES } from "./meta";
+import { playerLang, type Lang, BOT_RATING, eloGain, FRIEND_TITLES, friendTitle, leagueOf, normalizeCity, opponentName, REFERRAL_BONUS, REFERRAL_GAMES, TURN_SECONDS, COUNTRIES, UZ_CITIES } from "./meta";
 import type { InitUser } from "./auth";
 import { recordPlay } from "@/modules/xpromo/service";
 import { hasMainApp, notifyFriendGift, notifyInviteAccepted, notifyReferralBonus } from "./telegram";
@@ -104,6 +104,7 @@ export async function profile(p: NardyPlayer) {
   ]);
   return {
     mainApp,
+    lang: playerLang(p),
     me: { ...publicPlayer(p), tgId: p.tgId.toString() },
     ranks: { world, country, city },
     referrals: invited,
@@ -132,6 +133,10 @@ export async function friendsList(p: NardyPlayer) {
       credited: r.referralCredited,
     })),
   };
+}
+
+export async function setLang(p: NardyPlayer, lang: Lang) {
+  return db.nardyPlayer.update({ where: { id: p.id }, data: { uiLang: lang } });
 }
 
 export async function setLocation(p: NardyPlayer, country: string, cityInput: string) {

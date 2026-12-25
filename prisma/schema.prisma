@@ -1399,6 +1399,8 @@ model NardyPlayer {
   referralCredited Boolean       @default(false) @map("referral_credited")
   /// invited friends who have finished REFERRAL_GAMES games (credited referrals)
   friends          Int           @default(0)
+  /// language chosen in the game (ru | uz | en); null = from Telegram language_code
+  uiLang           String?       @map("ui_lang")
   createdAt        DateTime      @default(now()) @map("created_at")
   updatedAt        DateTime      @updatedAt @map("updated_at")
   lastSeenAt       DateTime      @default(now()) @map("last_seen_at")
