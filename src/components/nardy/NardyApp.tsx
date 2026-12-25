@@ -256,6 +256,17 @@ function Home({
   const [board, setBoard] = useState<Board | null>(null);
   const [botPick, setBotPick] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [online, setOnline] = useState(me.online);
+
+  // «Playing now: N» stays fresh while the main screen is open (the request also marks this player as online)
+  useEffect(() => {
+    const h = setInterval(() => {
+      void api<{ online: number }>("online")
+        .then((r) => setOnline(r.online))
+        .catch(() => {});
+    }, 20000);
+    return () => clearInterval(h);
+  }, []);
 
   useEffect(() => {
     let off = false;
@@ -325,6 +336,7 @@ function Home({
         <span>
           <b>{t.playOnline}</b>
           <small>{t.playOnlineSub}</small>
+          <small className="online-now">🟢 {t.onlineNow.replace("{n}", String(online))}</small>
         </span>
       </button>
       <div className="row2">

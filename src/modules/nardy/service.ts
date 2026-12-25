@@ -27,6 +27,14 @@ const WAIT_MINUTES = 10;
 /** a private invite link stays valid this long */
 const INVITE_MINUTES = 24 * 60;
 const MATCH_MINUTES = 3;
+/** a player counts as online if the app talked to the server this recently */
+const ONLINE_MINUTES = 3;
+
+/** Other players with the app open right now (the in-game poll keeps lastSeenAt fresh). */
+export async function othersOnline(p: NardyPlayer) {
+  const since = new Date(Date.now() - ONLINE_MINUTES * 60_000);
+  return db.nardyPlayer.count({ where: { lastSeenAt: { gt: since }, NOT: { id: p.id } } });
+}
 
 // ───────────────────────────── players ─────────────────────────────
 
@@ -95,16 +103,18 @@ async function rankOf(p: NardyPlayer, where: Prisma.NardyPlayerWhereInput) {
 }
 
 export async function profile(p: NardyPlayer) {
-  const [world, country, city, invited, active, mainApp] = await Promise.all([
+  const [world, country, city, invited, active, mainApp, others] = await Promise.all([
     rankOf(p, {}),
     p.country ? rankOf(p, { country: p.country }) : null,
     p.city ? rankOf(p, { city: p.city }) : null,
     db.nardyPlayer.count({ where: { referredById: p.id } }),
     activeGame(p),
     hasMainApp(),
+    othersOnline(p),
   ]);
   return {
     mainApp,
+    online: others + 1,
     lang: playerLang(p),
     me: { ...publicPlayer(p), tgId: p.tgId.toString() },
     ranks: { world, country, city },
@@ -492,7 +502,9 @@ async function handleTimeout(g: Loaded) {
 export async function getGame(p: NardyPlayer, id: string) {
   let { g, color } = await loadFor(p, id);
   if (await handleTimeout(g)) ({ g, color } = await loadFor(p, id));
-  return view(g, color);
+  const v = view(g, color);
+  // public search: the client waits longer for a live opponent when somebody else is online
+  return g.status === "waiting" && g.isPublic ? { ...v, othersOnline: await othersOnline(p) } : v;
 }
 
 function botPlayer(g: Loaded, color: Color) {
@@ -538,6 +550,7 @@ function view(g: Loaded, color: Color) {
     winPoints: g.winPoints,
     ratingDelta: g.ratingDelta as [number, number] | null,
     adClaimed: g.adClaimed,
+    othersOnline: null as number | null,
   };
 }
 

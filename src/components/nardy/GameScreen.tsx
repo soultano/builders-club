@@ -170,7 +170,8 @@ export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: strin
             busyRef.current = false;
           });
       },
-      6000 + Math.floor(Math.random() * 4000),
+      // somebody else has the app open: give them 20–30 s to press «Play online»; nobody: the computer right away
+      (gameRef.current?.othersOnline ?? 0) > 0 ? 20000 + Math.floor(Math.random() * 10000) : 1500 + Math.floor(Math.random() * 1000),
     );
     return () => clearTimeout(h);
   }, [searchingId, present]);
@@ -386,6 +387,16 @@ export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: strin
       await api("cancel", { body: { id: game.id } }).catch(() => {});
       props.onHome();
     };
+    // stop the search and open a private game with a link for a friend
+    const inviteInstead = async () => {
+      busyRef.current = true;
+      try {
+        props.onOpen((await api<{ id: string }>("invite", { body: {} })).id);
+      } catch {
+        busyRef.current = false;
+        say(t.error);
+      }
+    };
     return (
       <div className="wait">
         <div className="wait-dice">
@@ -396,6 +407,11 @@ export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: strin
             <h2>{t.searching}</h2>
             <p className="muted">{t.searchingHint}</p>
             <p className="muted">{Math.floor((now - waitSince) / 1000)} {t.timeLeft}</p>
+            {(game.othersOnline ?? 0) > 0 && <p className="muted">🟢 {t.onlineNow.replace("{n}", String((game.othersOnline ?? 0) + 1))}</p>}
+            <button className="btn btn-gold" onClick={inviteInstead}>
+              🤝 {t.callFriend}
+            </button>
+            <p className="muted small">{t.callFriendHint}</p>
           </>
         ) : (
           <>

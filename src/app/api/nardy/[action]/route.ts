@@ -12,6 +12,7 @@ import {
   joinByCode,
   leaderboard,
   matchBot,
+  othersOnline,
   profile,
   resign,
   setLang,
@@ -56,6 +57,8 @@ async function run(req: Request, action: string) {
       await setLang(p, lang);
       return { ok: true };
     }
+    case "GET online":
+      return { online: (await othersOnline(p)) + 1 };
     case "GET friends":
       return friendsList(p);
     case "GET leaderboard": {

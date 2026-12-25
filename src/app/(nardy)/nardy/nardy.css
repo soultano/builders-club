@@ -71,6 +71,7 @@ h3 { font-size: 15px; font-weight: 700; margin-bottom: 10px; color: var(--muted)
 .cta-ico { font-size: 26px; }
 .cta-main { background: linear-gradient(135deg, #f5cf6a, #e3a52c); color: #2a1a05; border: none; padding: 20px 18px; box-shadow: 0 10px 28px rgba(227, 165, 44, 0.3); }
 .cta-main small { color: #5a3d0a; }
+.cta-main small.online-now { margin-top: 6px; font-weight: 600; color: #2a4a12; }
 .cta-main b { font-size: 19px; }
 .cta:disabled { opacity: 0.6; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
