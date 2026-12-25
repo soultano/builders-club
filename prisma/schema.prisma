@@ -1397,6 +1397,8 @@ model NardyPlayer {
   referredBy       NardyPlayer?  @relation("NardyReferrals", fields: [referredById], references: [id])
   referrals        NardyPlayer[] @relation("NardyReferrals")
   referralCredited Boolean       @default(false) @map("referral_credited")
+  /// invited friends who have finished REFERRAL_GAMES games (credited referrals)
+  friends          Int           @default(0)
   createdAt        DateTime      @default(now()) @map("created_at")
   updatedAt        DateTime      @updatedAt @map("updated_at")
   lastSeenAt       DateTime      @default(now()) @map("last_seen_at")

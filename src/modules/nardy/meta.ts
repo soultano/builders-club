@@ -27,7 +27,23 @@ export function eloGain(winner: number, loser: number, points: number): number {
   return Math.max(1, Math.round(32 * (1 - expected))) * points;
 }
 
+/** Rating for each invited friend once they have finished REFERRAL_GAMES games; the friend gets the same as a welcome gift. */
 export const REFERRAL_BONUS = 15;
+export const REFERRAL_GAMES = 3;
+
+/** Titles for inviting friends: shown next to the name everywhere, with a one-time rating bonus. */
+export const FRIEND_TITLES = [
+  { key: "t1", need: 3, bonus: 25, icon: "🎖", ru: "Заводила", uz: "Tashabbuskor" },
+  { key: "t2", need: 10, bonus: 75, icon: "🏅", ru: "Душа компании", uz: "Davra ko‘rki" },
+  { key: "t3", need: 25, bonus: 200, icon: "👑", ru: "Аксакал", uz: "Oqsoqol" },
+] as const;
+
+export function friendTitle(friends: number) {
+  let cur: (typeof FRIEND_TITLES)[number] | null = null;
+  for (const t of FRIEND_TITLES) if (friends >= t.need) cur = t;
+  const next = FRIEND_TITLES.find((t) => friends < t.need) ?? null;
+  return { cur, next };
+}
 
 export const UZ_CITIES: { key: string; ru: string; uz: string }[] = [
   { key: "tashkent", ru: "Ташкент", uz: "Toshkent" },

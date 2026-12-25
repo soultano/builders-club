@@ -7,7 +7,7 @@ import type { getGame, TurnEvent } from "@/modules/nardy/service";
 import { Board, checkerXY, Dice, offXY, type Flying } from "./Board";
 import type { Dict, Lang } from "./i18n";
 import { adsEnabled, api, haptic, shareLink, showAd, webApp } from "./tg";
-import { Avatar, LeagueBadge } from "./ui";
+import { Avatar, LeagueBadge, TitleTag } from "./ui";
 
 export type GameView = Awaited<ReturnType<typeof getGame>>;
 
@@ -412,6 +412,7 @@ export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: strin
             >
               {t.copy}
             </button>
+            <p className="muted small">{t.challengeNote}</p>
           </>
         )}
         <button className="btn btn-ghost" onClick={cancel}>
@@ -436,7 +437,9 @@ export function GameScreen(props: { id: string; t: Dict; lang: Lang; tgId: strin
         <div className={`pl${game.state.turn === opp && game.status === "active" ? " pl-on" : ""}`}>
           <Avatar name={oppName} url={game.opponent?.photoUrl} />
           <div>
-            <div className="pl-name">{oppName}</div>
+            <div className="pl-name">
+              {oppName} <TitleTag title={game.opponent?.title} lang={props.lang} />
+            </div>
             <div className="pl-sub">
               {game.opponent && <LeagueBadge rating={game.opponent.rating} lang={props.lang} small />}
               <span className="chip-off">

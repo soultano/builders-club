@@ -163,3 +163,41 @@ h3 { font-size: 15px; font-weight: 700; margin-bottom: 10px; color: var(--muted)
 .game-txt { flex: 1; min-width: 0; }
 .game-txt small { display: block; margin-top: 2px; font-size: 12px; }
 .game-go { font-size: 22px; opacity: 0.5; }
+
+/* brand + friends */
+.small { font-size: 12px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand svg { filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4)); }
+.brand-name { font-size: 22px; font-weight: 900; letter-spacing: -0.02em; background: linear-gradient(180deg, #fff3c9, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; line-height: 1.1; }
+.brand-sub { font-size: 12px; color: var(--muted); }
+.fr-btn { position: relative; border: 1px solid var(--gold); background: rgba(227, 178, 60, 0.1); color: var(--gold2); border-radius: 999px; padding: 8px 14px; font-weight: 700; font-size: 14px; white-space: nowrap; }
+.fr-count { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--green); color: #05200f; font-size: 11px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; }
+.ttag { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--gold2); background: rgba(227, 178, 60, 0.12); border: 1px solid rgba(227, 178, 60, 0.35); border-radius: 999px; padding: 1px 7px; vertical-align: middle; white-space: nowrap; }
+.lb-name .ttag { margin-left: 2px; }
+button.invite { width: 100%; text-align: left; border-color: rgba(227, 178, 60, 0.45); }
+.invite-ico { font-size: 28px; }
+.invite-txt { flex: 1; min-width: 0; }
+.invite-go { font-size: 26px; color: var(--gold2); }
+.fr-hero { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 8px 6px 2px; }
+.fr-hero p { font-size: 14px; line-height: 1.4; margin: 0; }
+.fr-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fr-stats div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 6px; text-align: center; }
+.fr-stats b { display: block; font-size: 20px; color: var(--gold2); }
+.fr-stats span { font-size: 12px; color: var(--muted); }
+.friends .card { display: flex; flex-direction: column; gap: 10px; }
+.friends .card h3 { margin-bottom: 0; }
+.fr-link { display: flex; align-items: center; gap: 8px; background: var(--surface2); border-radius: 12px; padding: 6px 6px 6px 12px; }
+.fr-link code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--fg); user-select: all; -webkit-user-select: all; }
+.fr-prog { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.titles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.titles li { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: var(--surface2); opacity: 0.7; }
+.titles li.got { opacity: 1; outline: 1px solid rgba(227, 178, 60, 0.5); background: rgba(227, 178, 60, 0.1); }
+.t-ico { font-size: 24px; }
+.t-name { flex: 1; }
+.t-name small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.t-got { font-size: 12px; font-weight: 700; color: var(--green); }
+.how { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.35; }
+.fr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.fr-list li { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 10px; }
+.fr-ok { font-size: 12px; font-weight: 700; color: var(--green); }

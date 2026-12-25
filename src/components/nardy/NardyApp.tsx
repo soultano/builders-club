@@ -1,17 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { cityName, COUNTRIES, countryName, NARDY_BOT, referralLink, UZ_CITIES } from "@/modules/nardy/meta";
+import { cityName, COUNTRIES, countryName, friendTitle, NARDY_BOT, UZ_CITIES } from "@/modules/nardy/meta";
 import type { leaderboard, profile } from "@/modules/nardy/service";
 import { GameScreen, LeagueProgress } from "./GameScreen";
 import { DICT, type Dict, type Lang } from "./i18n";
-import { api, haptic, shareLink, webApp } from "./tg";
+import { api, haptic, webApp } from "./tg";
+import { Friends } from "./Friends";
+import { Logo, LogoMark } from "./Logo";
 import { OurGames } from "./OurGames";
-import { Avatar, LeagueBadge } from "./ui";
+import { Avatar, LeagueBadge, TitleTag } from "./ui";
 
 type Profile = Awaited<ReturnType<typeof profile>>;
 type Board = Awaited<ReturnType<typeof leaderboard>>;
-type Screen = { name: "loading" } | { name: "notg" } | { name: "error" } | { name: "location" } | { name: "home" } | { name: "game"; id: string };
+type Screen = { name: "loading" } | { name: "notg" } | { name: "error" } | { name: "location" } | { name: "home" } | { name: "friends" } | { name: "game"; id: string };
 
 export function NardyApp() {
   const [screen, setScreen] = useState<Screen>({ name: "loading" });
@@ -72,6 +74,7 @@ export function NardyApp() {
           }
         }
         if (gameId) return setScreen({ name: "game", id: gameId });
+        if (q.get("screen") === "friends" && p.me.country) return setScreen({ name: "friends" });
         setScreen(p.me.country ? { name: "home" } : { name: "location" });
       } catch {
         setScreen({ name: "error" });
@@ -85,7 +88,7 @@ export function NardyApp() {
     const bb = webApp()?.BackButton;
     if (!bb) return;
     const back = () => goHome();
-    if (screen.name === "game" || (screen.name === "location" && me?.me.country)) {
+    if (screen.name === "game" || screen.name === "friends" || (screen.name === "location" && me?.me.country)) {
       bb.show();
       bb.onClick(back);
     } else bb.hide();
@@ -96,7 +99,7 @@ export function NardyApp() {
   if (screen.name === "notg")
     return (
       <div className="center">
-        <div className="logo">🎲</div>
+        <LogoMark size={88} />
         <h1>{t.title}</h1>
         <p className="muted">{t.openInTg}</p>
         <a className="btn btn-gold" href={`https://t.me/${NARDY_BOT}`}>
@@ -138,7 +141,18 @@ export function NardyApp() {
         onOpen={(id) => setScreen({ name: "game", id })}
       />
     );
-  return <Home t={t} lang={lang} me={me} onOpen={(id) => setScreen({ name: "game", id })} onLocation={() => setScreen({ name: "location" })} />;
+  if (screen.name === "friends")
+    return <Friends t={t} lang={lang} tgId={me.me.tgId} mainApp={me.mainApp} onOpen={(id) => setScreen({ name: "game", id })} />;
+  return (
+    <Home
+      t={t}
+      lang={lang}
+      me={me}
+      onOpen={(id) => setScreen({ name: "game", id })}
+      onLocation={() => setScreen({ name: "location" })}
+      onFriends={() => setScreen({ name: "friends" })}
+    />
+  );
 }
 
 function Location({ t, lang, initial, onSaved }: { t: Dict; lang: Lang; initial: Profile["me"]; onSaved: (p: Profile) => void }) {
@@ -199,7 +213,21 @@ function Location({ t, lang, initial, onSaved }: { t: Dict; lang: Lang; initial:
   );
 }
 
-function Home({ t, lang, me, onOpen, onLocation }: { t: Dict; lang: Lang; me: Profile; onOpen: (id: string) => void; onLocation: () => void }) {
+function Home({
+  t,
+  lang,
+  me,
+  onOpen,
+  onLocation,
+  onFriends,
+}: {
+  t: Dict;
+  lang: Lang;
+  me: Profile;
+  onOpen: (id: string) => void;
+  onLocation: () => void;
+  onFriends: () => void;
+}) {
   const [scope, setScope] = useState<"city" | "country" | "world">(me.me.city ? "city" : "world");
   const [board, setBoard] = useState<Board | null>(null);
   const [botPick, setBotPick] = useState(false);
@@ -242,10 +270,19 @@ function Home({ t, lang, me, onOpen, onLocation }: { t: Dict; lang: Lang; me: Pr
 
   return (
     <div className="page home">
+      <div className="topbar">
+        <Logo title={t.title} sub={t.tagline} />
+        <button className="fr-btn" onClick={onFriends}>
+          👥 {t.friendsBtn}
+          {me.me.friends > 0 && <span className="fr-count">{me.me.friends}</span>}
+        </button>
+      </div>
       <div className="hero">
         <Avatar name={p.name} url={p.photoUrl} size={56} />
         <div className="hero-txt">
-          <div className="hero-name">{p.name}</div>
+          <div className="hero-name">
+            {p.name} <TitleTag title={p.title} lang={lang} />
+          </div>
           <button className="link-btn" onClick={onLocation}>
             📍 {cityName(p.city, lang)} · {countryName(p.country, lang)}
           </button>
@@ -308,17 +345,20 @@ function Home({ t, lang, me, onOpen, onLocation }: { t: Dict; lang: Lang; me: Pr
         </div>
       </div>
 
-      <div className="card invite">
-        <div>
-          <b>🎁 {t.invite}</b>
+      <button className="card invite" onClick={onFriends}>
+        <span className="invite-ico">🎁</span>
+        <span className="invite-txt">
+          <b>{t.invite}</b>
           <small className="muted">
-            {t.inviteSub} · {t.invited}: {me.referrals}
+            {(() => {
+              const nx = friendTitle(p.friends).next;
+              return nx ? t.toNextTitle.replace("{n}", String(nx.need - p.friends)).replace("{t}", nx[lang]) : t.allTitles;
+            })()}
+            {me.referrals > 0 ? ` · ${t.friendsInvited}: ${me.referrals}` : ""}
           </small>
-        </div>
-        <button className="btn btn-gold btn-sm" onClick={() => shareLink(referralLink(p.tgId, me.mainApp), t.shareText)}>
-          {t.share}
-        </button>
-      </div>
+        </span>
+        <span className="invite-go">›</span>
+      </button>
 
       <OurGames t={t} lang={lang} />
 
@@ -343,7 +383,11 @@ function Home({ t, lang, me, onOpen, onLocation }: { t: Dict; lang: Lang; me: Pr
                 <Avatar name={r.name} url={r.photoUrl} size={28} />
                 <span className="lb-name">
                   {r.name}
-                  {scope !== "city" && <small>{cityName(r.city, lang)}</small>}
+                  {(r.title || scope !== "city") && (
+                    <small>
+                      <TitleTag title={r.title} lang={lang} /> {scope !== "city" ? cityName(r.city, lang) : ""}
+                    </small>
+                  )}
                 </span>
                 <LeagueBadge rating={r.rating} lang={lang} small />
               </li>

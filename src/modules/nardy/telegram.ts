@@ -2,7 +2,7 @@ import "server-only";
 import type { NardyPlayer } from "@/generated/prisma/client";
 import { nardyBotToken } from "./auth";
 import { recordPlay } from "@/modules/xpromo/service";
-import { REFERRAL_BONUS, referralLink } from "./meta";
+import { FRIEND_TITLES, REFERRAL_BONUS, REFERRAL_GAMES, referralLink } from "./meta";
 
 let mainAppCache: { value: boolean; at: number } | null = null;
 /** Whether @BotFather has the bot's Main Mini App enabled (cached for 10 minutes). */
@@ -52,15 +52,33 @@ export async function notifyInviteAccepted(inviter: NardyPlayer, friend: NardyPl
   });
 }
 
-export async function notifyReferralBonus(inviter: NardyPlayer, friend: NardyPlayer) {
+export async function notifyReferralBonus(inviter: NardyPlayer, friend: NardyPlayer, title: (typeof FRIEND_TITLES)[number] | null) {
   const ru = !inviter.lang?.startsWith("uz");
+  let text = ru
+    ? `🎁 Ваш друг <b>${esc(friend.firstName)}</b> сыграл ${REFERRAL_GAMES} партии. Вам +${REFERRAL_BONUS} к рейтингу! Друзей засчитано: ${inviter.friends}.`
+    : `🎁 Do‘stingiz <b>${esc(friend.firstName)}</b> ${REFERRAL_GAMES} ta o‘yin o‘ynadi. Sizga reytingga +${REFERRAL_BONUS}! Hisoblangan do‘stlar: ${inviter.friends}.`;
+  if (title)
+    text += ru
+      ? `\n\n${title.icon} Новое звание: <b>${title.ru}</b>! Ещё +${title.bonus} к рейтингу. Звание видят все соперники и весь рейтинг.`
+      : `\n\n${title.icon} Yangi unvon: <b>${title.uz}</b>! Yana reytingga +${title.bonus}. Unvonni barcha raqiblar va reyting ko‘radi.`;
   await tgNardy("sendMessage", {
     chat_id: inviter.tgId.toString(),
-    text: ru
-      ? `🎁 Ваш друг <b>${esc(friend.firstName)}</b> сыграл первую партию. Вам +${REFERRAL_BONUS} к рейтингу!`
-      : `🎁 Do‘stingiz <b>${esc(friend.firstName)}</b> birinchi o‘yinini o‘ynadi. Sizga reytingga +${REFERRAL_BONUS}!`,
+    text,
     parse_mode: "HTML",
-    reply_markup: { inline_keyboard: [[{ text: ru ? "🎲 Играть" : "🎲 O‘ynash", web_app: { url: appUrl() } }]] },
+    reply_markup: { inline_keyboard: [[{ text: ru ? "👥 Мои друзья" : "👥 Do‘stlarim", web_app: { url: appUrl("?screen=friends") } }]] },
+  });
+}
+
+/** The invited friend's welcome gift after their first games. */
+export async function notifyFriendGift(friend: NardyPlayer, inviter: NardyPlayer) {
+  const ru = !friend.lang?.startsWith("uz");
+  await tgNardy("sendMessage", {
+    chat_id: friend.tgId.toString(),
+    text: ru
+      ? `🎁 Подарок от <b>${esc(inviter.firstName)}</b>, который вас пригласил: +${REFERRAL_BONUS} к рейтингу! Позовите своих друзей — получите столько же за каждого.`
+      : `🎁 Sizni taklif qilgan <b>${esc(inviter.firstName)}</b>dan sovg‘a: reytingga +${REFERRAL_BONUS}! Do‘stlaringizni chaqiring — har biri uchun shuncha olasiz.`,
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: [[{ text: ru ? "👥 Позвать друзей" : "👥 Do‘stlarni chaqirish", web_app: { url: appUrl("?screen=friends") } }]] },
   });
 }
 
@@ -94,11 +112,12 @@ export async function handleNardyUpdate(update: { message?: Msg }, deps: {
       ? "🎲 Вас вызвали на партию в длинные нарды! Жмите кнопку — доска уже ждёт."
       : "🎲 Sizni uzun nard o‘yiniga chaqirishdi! Tugmani bosing — taxta tayyor."
     : ru
-      ? "🎲 <b>Нарды</b> — классические длинные нарды прямо в Telegram.\n\n• Соперник онлайн за пару секунд\n• Лиги: Бронза → Легенда\n• Рейтинг вашего города, страны и мира\n• Вызывайте друзей: +" +
+      ? "🎲 <b>Нарды</b> — классические длинные нарды прямо в Telegram.\n\n• Соперник онлайн за пару секунд\n• Лиги: Бронза → Легенда\n• Рейтинг вашего города, страны и мира\n• Зовите друзей: +" +
         REFERRAL_BONUS +
-        " к рейтингу за каждого"
-      : "🎲 <b>Nard</b> — klassik uzun nard Telegram ichida.\n\n• Onlayn raqib bir necha soniyada\n• Ligalar: Bronza → Afsona\n• Shahringiz, davlatingiz va dunyo reytingi\n• Do‘stlarni chaqiring: har biri uchun reytingga +" +
-        REFERRAL_BONUS;
+        " к рейтингу вам и другу, звания «Заводила», «Душа компании», «Аксакал»"
+      : "🎲 <b>Nard</b> — klassik uzun nard Telegram ichida.\n\n• Onlayn raqib bir necha soniyada\n• Ligalar: Bronza → Afsona\n• Shahringiz, davlatingiz va dunyo reytingi\n• Do‘stlarni chaqiring: sizga va do‘stingizga reytingga +" +
+        REFERRAL_BONUS +
+        ", «Tashabbuskor», «Davra ko‘rki», «Oqsoqol» unvonlari";
   await tgNardy("sendMessage", {
     chat_id: m.chat.id,
     text: welcome,

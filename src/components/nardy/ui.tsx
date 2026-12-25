@@ -1,5 +1,6 @@
 "use client";
 
+import { FRIEND_TITLES } from "@/modules/nardy/meta";
 import { leagueOf } from "@/modules/nardy/meta";
 import type { Lang } from "./i18n";
 
@@ -24,6 +25,17 @@ export function Avatar({ name, url, size = 38 }: { name: string; url?: string | 
       ) : (
         letter
       )}
+    </span>
+  );
+}
+
+/** Friend-invite title next to a name (null renders nothing). */
+export function TitleTag({ title, lang }: { title: string | null | undefined; lang: Lang }) {
+  const tt = FRIEND_TITLES.find((x) => x.key === title);
+  if (!tt) return null;
+  return (
+    <span className="ttag" title={tt[lang]}>
+      {tt.icon} {tt[lang]}
     </span>
   );
 }

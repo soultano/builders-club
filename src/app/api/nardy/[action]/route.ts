@@ -7,6 +7,7 @@ import {
   claimAdReward,
   createInvite,
   findMatch,
+  friendsList,
   getGame,
   joinByCode,
   leaderboard,
@@ -49,6 +50,8 @@ async function run(req: Request, action: string) {
       const b = z.object({ country: z.string().max(8), city: z.string().max(60) }).parse(body);
       return profile(await setLocation(p, b.country, b.city));
     }
+    case "GET friends":
+      return friendsList(p);
     case "GET leaderboard": {
       const scope = z.enum(["world", "country", "city"]).parse(url.searchParams.get("scope") ?? "world");
       return leaderboard(p, scope);

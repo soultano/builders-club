@@ -4,10 +4,10 @@ import { db } from "@/lib/database/client";
 import type { NardyGame, NardyPlayer, Prisma } from "@/generated/prisma/client";
 import { applyTurn, legalTurns, newGame, other, type Color, type NardyState, type Step } from "./engine";
 import { chooseTurn, type BotLevel } from "./bot";
-import { BOT_RATING, eloGain, leagueOf, normalizeCity, opponentName, REFERRAL_BONUS, TURN_SECONDS, COUNTRIES, UZ_CITIES } from "./meta";
+import { BOT_RATING, eloGain, FRIEND_TITLES, friendTitle, leagueOf, normalizeCity, opponentName, REFERRAL_BONUS, REFERRAL_GAMES, TURN_SECONDS, COUNTRIES, UZ_CITIES } from "./meta";
 import type { InitUser } from "./auth";
 import { recordPlay } from "@/modules/xpromo/service";
-import { hasMainApp, notifyInviteAccepted, notifyReferralBonus } from "./telegram";
+import { hasMainApp, notifyFriendGift, notifyInviteAccepted, notifyReferralBonus } from "./telegram";
 
 export class NardyError extends Error {
   constructor(
@@ -54,8 +54,15 @@ export async function attachReferrer(player: NardyPlayer, payload: string | null
     const game = await db.nardyGame.findUnique({ where: { code: g[1] }, select: { whiteId: true } });
     inviterId = game?.whiteId ?? null;
   }
-  if (!inviterId || inviterId === player.id) return;
-  await db.nardyPlayer.update({ where: { id: player.id }, data: { referredById: inviterId } });
+  await setReferrer(player, inviterId);
+}
+
+async function setReferrer(player: NardyPlayer, inviterId: string | null) {
+  if (!inviterId || inviterId === player.id || player.referredById || player.games > 0) return;
+  // no loops: the inviter must not have been invited by this player
+  const inv = await db.nardyPlayer.findUnique({ where: { id: inviterId }, select: { referredById: true } });
+  if (!inv || inv.referredById === player.id) return;
+  await db.nardyPlayer.updateMany({ where: { id: player.id, referredById: null, games: 0 }, data: { referredById: inviterId } });
 }
 
 export function publicPlayer(p: NardyPlayer) {
@@ -73,6 +80,8 @@ export function publicPlayer(p: NardyPlayer) {
     wins: p.wins,
     losses: p.losses,
     streak: p.streak,
+    friends: p.friends,
+    title: friendTitle(p.friends).cur?.key ?? null,
   };
 }
 
@@ -85,7 +94,7 @@ async function rankOf(p: NardyPlayer, where: Prisma.NardyPlayerWhereInput) {
 }
 
 export async function profile(p: NardyPlayer) {
-  const [world, country, city, referrals, active, mainApp] = await Promise.all([
+  const [world, country, city, invited, active, mainApp] = await Promise.all([
     rankOf(p, {}),
     p.country ? rankOf(p, { country: p.country }) : null,
     p.city ? rankOf(p, { city: p.city }) : null,
@@ -97,8 +106,31 @@ export async function profile(p: NardyPlayer) {
     mainApp,
     me: { ...publicPlayer(p), tgId: p.tgId.toString() },
     ranks: { world, country, city },
-    referrals,
+    referrals: invited,
     activeGameId: active?.id ?? null,
+  };
+}
+
+/** The player's invited friends with their progress towards being credited. */
+export async function friendsList(p: NardyPlayer) {
+  const rows = await db.nardyPlayer.findMany({
+    where: { referredById: p.id },
+    orderBy: [{ referralCredited: "desc" }, { createdAt: "desc" }],
+    take: 100,
+  });
+  const titleBonus = FRIEND_TITLES.filter((t) => p.friends >= t.need).reduce((a, t) => a + t.bonus, 0);
+  return {
+    invited: rows.length,
+    credited: p.friends,
+    earned: p.friends * REFERRAL_BONUS + titleBonus,
+    rows: rows.map((r) => ({
+      id: r.id,
+      name: r.firstName,
+      photoUrl: r.photoUrl,
+      rating: r.rating,
+      games: Math.min(r.games, REFERRAL_GAMES),
+      credited: r.referralCredited,
+    })),
   };
 }
 
@@ -274,6 +306,8 @@ export async function joinByCode(p: NardyPlayer, code: string) {
   const cur = await leaveBotGame(await activeGame(p), p);
   if (cur?.status === "active" && cur.id !== g.id) throw new NardyError(409, "in_game");
   if (cur && cur.id !== g.id) await db.nardyGame.update({ where: { id: cur.id }, data: { status: "cancelled" } });
+  // a new player who came by a game invite counts as invited by its author
+  if (g.whiteId) await setReferrer(p, g.whiteId).catch(() => {});
   if (!(await activate(g, p))) {
     // a repeated tap may have joined a moment ago
     const again = await db.nardyGame.findUnique({ where: { id: g.id } });
@@ -347,6 +381,7 @@ async function commit(g: Loaded, state: GameState, events: TurnEvent[], resigned
     return;
   }
   const points = resignedBy === null && state.mars ? 2 : 1;
+  const notes: (() => Promise<unknown>)[] = [];
   await db.$transaction(async (tx) => {
     const r = await tx.nardyGame.updateMany({ where: { id: g.id, version: g.version, status: "active" }, data: base });
     if (r.count !== 1) throw new NardyError(409, "conflict");
@@ -379,10 +414,23 @@ async function commit(g: Loaded, state: GameState, events: TurnEvent[], resigned
           bestStreak: Math.max(pl.bestStreak, streak),
         },
       });
-      if (pl.referredById && !pl.referralCredited) {
-        await tx.nardyPlayer.update({ where: { id: pl.id }, data: { referralCredited: true } });
-        const inv = await tx.nardyPlayer.update({ where: { id: pl.referredById }, data: { rating: { increment: REFERRAL_BONUS } } });
-        notifyReferralBonus(inv, pl).catch(() => {});
+      if (pl.referredById && !pl.referralCredited && pl.games + 1 >= REFERRAL_GAMES) {
+        // the friend gets a welcome gift, the inviter a bonus and maybe a new title
+        const r = await tx.nardyPlayer.updateMany({
+          where: { id: pl.id, referralCredited: false },
+          data: { referralCredited: true, rating: { increment: REFERRAL_BONUS } },
+        });
+        if (r.count === 1) {
+          let inv = await tx.nardyPlayer.update({
+            where: { id: pl.referredById },
+            data: { rating: { increment: REFERRAL_BONUS }, friends: { increment: 1 } },
+          });
+          const reached = FRIEND_TITLES.find((t) => t.need === inv.friends) ?? null;
+          if (reached) inv = await tx.nardyPlayer.update({ where: { id: inv.id }, data: { rating: { increment: reached.bonus } } });
+          const inviter = inv;
+          notes.push(() => notifyReferralBonus(inviter, pl, reached));
+          notes.push(() => notifyFriendGift(pl, inviter));
+        }
       }
     }
     await tx.nardyGame.update({
@@ -390,6 +438,7 @@ async function commit(g: Loaded, state: GameState, events: TurnEvent[], resigned
       data: { status: "finished", winnerColor: winner, winPoints: points, ratingDelta: delta, finishedAt: new Date() },
     });
   });
+  for (const n of notes) await n().catch(() => {});
   // cross-promo: a finished game counts as "played Nardy" for the bonus in our other games
   for (const pl of [g.white, g.black]) if (pl) await recordPlay(pl.tgId, "nardy", true).catch(() => {});
 }
@@ -442,6 +491,8 @@ function botPlayer(g: Loaded, color: Color) {
     wins: 10 + (seed % 150),
     losses: 10 + (seed % 140),
     streak: seed % 4,
+    friends: 0,
+    title: null as string | null,
   };
 }
 
