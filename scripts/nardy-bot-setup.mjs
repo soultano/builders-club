@@ -1,8 +1,11 @@
 // Configure @Narrdibot: webhook, menu button (opens the Mini App), commands, descriptions.
-// Usage: NARDY_BOT_TOKEN=... NARDY_WEBHOOK_SECRET=... [APP_URL=https://claudebro.uz] node scripts/nardy-bot-setup.mjs
+// Usage: NARDY_BOT_TOKEN=... NARDY_WEBHOOK_SECRET=... [NARDY_URL=https://<game>.vercel.app | APP_URL=https://claudebro.uz] node scripts/nardy-bot-setup.mjs
 const token = process.env.NARDY_BOT_TOKEN;
 const secret = process.env.NARDY_WEBHOOK_SECRET;
-const app = (process.env.APP_URL || "https://claudebro.uz").replace(/\/$/, "");
+// NARDY_URL = the game's own Vercel project (game served at "/"); fallback: APP_URL + /nardy.
+const own = process.env.NARDY_URL?.replace(/\/$/, "");
+const app = own || (process.env.APP_URL || "https://claudebro.uz").replace(/\/$/, "");
+const webApp = own ? `${own}/` : `${app}/nardy`;
 if (!token || !secret) {
   console.error("NARDY_BOT_TOKEN and NARDY_WEBHOOK_SECRET are required");
   process.exit(1);
@@ -19,7 +22,7 @@ const call = async (method, body) => {
 };
 
 await call("setWebhook", { url: `${app}/api/nardy/webhook`, secret_token: secret, allowed_updates: ["message"], drop_pending_updates: true });
-await call("setChatMenuButton", { menu_button: { type: "web_app", text: "🎲 Играть", web_app: { url: `${app}/nardy` } } });
+await call("setChatMenuButton", { menu_button: { type: "web_app", text: "🎲 Играть", web_app: { url: webApp } } });
 await call("setMyCommands", { commands: [{ command: "start", description: "Играть в нарды" }] });
 await call("setMyCommands", { commands: [{ command: "start", description: "Nard o‘ynash" }], language_code: "uz" });
 await call("setMyDescription", { description: "🎲 Классические длинные нарды в Telegram. Соперники онлайн, игра с друзьями по ссылке, лиги, рейтинг городов и стран. Вызывайте друзей!" });

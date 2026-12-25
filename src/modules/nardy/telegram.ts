@@ -31,7 +31,11 @@ export async function tgNardy<T = unknown>(method: string, body: Record<string, 
   }
 }
 
-export const appUrl = (query = "") => `${(process.env.APP_URL || "https://claudebro.uz").replace(/\/$/, "")}/nardy${query}`;
+/** Mini App URL. NARDY_URL = the game's own Vercel address (game at "/"); else APP_URL + /nardy. */
+export const appUrl = (query = "") => {
+  const own = process.env.NARDY_URL?.replace(/\/$/, "");
+  return own ? `${own}/${query}` : `${(process.env.APP_URL || "https://claudebro.uz").replace(/\/$/, "")}/nardy${query}`;
+};
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 

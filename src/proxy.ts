@@ -10,6 +10,9 @@ import { DEFAULT_LOCALE, LOCALES } from "@/lib/i18n/config";
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
+  if (process.env.NARDY_STANDALONE === "1") return nardyOnly(req);
+  if (SITE_SKIP.test(pathname)) return NextResponse.next();
+
   if (pathname.startsWith("/admin")) {
     if (!req.cookies.get("bc_session")) {
       const url = req.nextUrl.clone();
@@ -39,6 +42,26 @@ function preferredLocale(req: NextRequest): string {
   return DEFAULT_LOCALE;
 }
 
+/** Paths the public site leaves alone (API, login, the game, files). */
+const SITE_SKIP = /^\/(api|login|nardy|_next)(\/|$)|^\/(favicon\.ico|robots\.txt|sitemap\.xml)$|\.[\w]+$/;
+
+/**
+ * 3) Standalone game project (NARDY_STANDALONE=1, its own *.vercel.app):
+ *    only the Nardy Mini App and its APIs are served, the game sits at "/".
+ */
+const NARDY_ALLOWED = /^\/(nardy|_next|api\/nardy|api\/xpromo|api\/leaderboard|api\/health)(\/|$)|\.[\w]+$/;
+
+function nardyOnly(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  if (pathname === "/") {
+    const url = req.nextUrl.clone();
+    url.pathname = "/nardy";
+    return NextResponse.rewrite(url);
+  }
+  if (NARDY_ALLOWED.test(pathname)) return NextResponse.next();
+  return new NextResponse("Not found", { status: 404 });
+}
+
 export const config = {
-  matcher: ["/((?!api|login|nardy|_next|favicon.ico|robots.txt|sitemap.xml|.*\\.[\\w]+$).*)"],
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };

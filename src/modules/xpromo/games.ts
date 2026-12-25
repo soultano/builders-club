@@ -22,7 +22,7 @@ export const GAMES: Record<XpromoGame, GameInfo> = {
   nardy: {
     key: "nardy",
     bot: "Narrdibot",
-    origin: "https://claudebro.uz",
+    origin: "https://narrdibot.vercel.app",
     startapp: false,
     title: { ru: "Нарды", uz: "Nard", en: "Nardy" },
     pitch: { ru: "Длинные нарды с живыми соперниками", uz: "Jonli raqiblar bilan uzun nard", en: "Long backgammon with live opponents" },
