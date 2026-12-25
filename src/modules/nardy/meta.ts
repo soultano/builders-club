@@ -33,7 +33,8 @@ export function leagueOf(rating: number) {
 }
 
 /** Rating change for the winner vs bot (loser gets the negative of `loss`). */
-export const BOT_RATING = { 1: { win: 3, loss: 1 }, 2: { win: 8, loss: 4 } } as const;
+/** Rating per game against the computer; level 3 (search fallback, ~25% wins) is rating-neutral on average. */
+export const BOT_RATING = { 1: { win: 3, loss: 1 }, 2: { win: 8, loss: 4 }, 3: { win: 12, loss: 4 } } as const;
 
 /** Elo change for the winner of a PvP game. */
 export function eloGain(winner: number, loser: number, points: number): number {

@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 import { db } from "@/lib/database/client";
 import type { NardyGame, NardyPlayer, Prisma } from "@/generated/prisma/client";
 import { applyTurn, legalTurns, newGame, other, type Color, type NardyState, type Step } from "./engine";
-import { chooseTurn, type BotLevel } from "./bot";
+import { chooseTurn, nextNoise, NOISE_START, type BotLevel } from "./bot";
 import { playerLang, type Lang, BOT_RATING, eloGain, FRIEND_TITLES, friendTitle, leagueOf, normalizeCity, opponentName, REFERRAL_BONUS, REFERRAL_GAMES, TURN_SECONDS, COUNTRIES, UZ_CITIES } from "./meta";
 import type { InitUser } from "./auth";
 import { recordPlay } from "@/modules/xpromo/service";
@@ -18,7 +18,8 @@ export class NardyError extends Error {
   }
 }
 
-type GameState = NardyState & { timeouts: [number, number] };
+/** botNoise: adaptive strength of the search-fallback bot (level 3), server-only. */
+type GameState = NardyState & { timeouts: [number, number]; botNoise?: number };
 export type TurnEvent = { color: Color; dice: [number, number]; steps: Step[]; auto?: boolean };
 
 const roll = (): [number, number] => [randomInt(1, 7), randomInt(1, 7)];
@@ -184,6 +185,7 @@ function placeholderState(): GameState {
 
 /** Roll for the side to move; auto-pass when it cannot move; play the bot's turns. */
 function advance(state: GameState, botColor: Color | null, level: BotLevel): { state: GameState; events: TurnEvent[] } {
+  const noise = state.botNoise ?? 0;
   const events: TurnEvent[] = [];
   let s = state;
   for (let i = 0; i < 40 && s.winner === null; i++) {
@@ -193,16 +195,18 @@ function advance(state: GameState, botColor: Color | null, level: BotLevel): { s
     const isBot = botColor !== null && s.turn === botColor;
     if (legal.length === 1 && legal[0].length === 0) {
       events.push({ color: s.turn, dice, steps: [] });
-      s = { ...applyTurn(s, [], legal), timeouts: s.timeouts };
+      s = { ...applyTurn(s, [], legal), timeouts: s.timeouts, botNoise: s.botNoise };
       continue;
     }
     if (!isBot) break;
-    const steps = chooseTurn(s, level, Math.random, legal);
+    const steps = chooseTurn(s, level, Math.random, legal, noise);
     events.push({ color: s.turn, dice, steps });
-    s = { ...applyTurn(s, steps, legal), timeouts: s.timeouts };
+    s = { ...applyTurn(s, steps, legal), timeouts: s.timeouts, botNoise: s.botNoise };
   }
   return { state: s, events };
 }
+
+const botLevelOf = (g: Pick<NardyGame, "botLevel">): BotLevel => (g.botLevel === 2 || g.botLevel === 3 ? g.botLevel : 1);
 
 function myColor(g: NardyGame, p: NardyPlayer): Color | null {
   if (g.whiteId === p.id) return 0;
@@ -211,9 +215,9 @@ function myColor(g: NardyGame, p: NardyPlayer): Color | null {
 }
 
 /** Opening position, name and rating for a game against the computer. */
-function botSetup(p: NardyPlayer, human: Color, level: BotLevel) {
+function botSetup(p: NardyPlayer, human: Color, level: BotLevel, botNoise?: number) {
   const starter: Color = randomInt(0, 2) as Color;
-  const { state, events } = advance({ ...newGame(starter, roll()), timeouts: [0, 0] }, other(human), level);
+  const { state, events } = advance({ ...newGame(starter, roll()), timeouts: [0, 0], botNoise }, other(human), level);
   return {
     mode: "bot",
     botLevel: level,
@@ -239,10 +243,9 @@ export async function startBotGame(p: NardyPlayer, level: BotLevel) {
 
 /** Nobody joined the public search in time: turn the waiting game into a game against the computer. */
 export async function matchBot(p: NardyPlayer, id: string) {
-  const level: BotLevel = p.rating >= 1150 ? 2 : 1;
   const r = await db.nardyGame.updateMany({
     where: { id, whiteId: p.id, blackId: null, status: "waiting", isPublic: true },
-    data: { ...botSetup(p, 0, level), code: null },
+    data: { ...botSetup(p, 0, 3, await fallbackNoise(p)), code: null },
   });
   if (r.count !== 1) {
     // a real player may have joined a moment ago, or the search was cancelled
@@ -251,6 +254,19 @@ export async function matchBot(p: NardyPlayer, id: string) {
     if (g.status !== "active") throw new NardyError(409, "not_waiting");
   }
   return getGame(p, id);
+}
+
+/** Strength for the player's next search-fallback game, from the result of their previous one (see nextNoise). */
+async function fallbackNoise(p: NardyPlayer): Promise<number> {
+  const last = await db.nardyGame.findFirst({
+    where: { mode: "bot", botLevel: 3, status: "finished", OR: [{ whiteId: p.id }, { blackId: p.id }] },
+    orderBy: { finishedAt: "desc" },
+    select: { state: true, winnerColor: true, whiteId: true },
+  });
+  if (!last) return NOISE_START;
+  const prev = (last.state as unknown as GameState).botNoise ?? NOISE_START;
+  const human: Color = last.whiteId === p.id ? 0 : 1;
+  return nextNoise(prev, last.winnerColor === human);
 }
 
 /** Before a new game with a person: resign an unfinished game against the computer, drop an abandoned one with a person. */
@@ -394,7 +410,7 @@ async function commit(g: Loaded, state: GameState, events: TurnEvent[], resigned
     const delta: [number, number] = [0, 0];
     if (g.mode === "bot") {
       const human: Color = g.whiteId ? 0 : 1;
-      const rule = BOT_RATING[(g.botLevel === 2 ? 2 : 1) as 1 | 2];
+      const rule = BOT_RATING[botLevelOf(g)];
       delta[human] = winner === human ? rule.win * points : -rule.loss * points;
     } else if (players[0] && players[1]) {
       const gain = eloGain(players[winner]!.rating, players[other(winner)]!.rating, points);
@@ -512,7 +528,7 @@ function view(g: Loaded, color: Color) {
     isPublic: g.isPublic,
     version: g.version,
     myColor: color,
-    state: g.state as unknown as GameState,
+    state: { ...(g.state as unknown as GameState), botNoise: undefined },
     events: (g.events as unknown as TurnEvent[] | null) ?? [],
     turnDeadline: g.mode === "pvp" && g.turnStartedAt ? g.turnStartedAt.getTime() + TURN_SECONDS * 1000 : null,
     serverNow: Date.now(),
@@ -540,7 +556,7 @@ export async function submitTurn(p: NardyPlayer, id: string, version: number, st
   const timeouts: [number, number] = [st.timeouts?.[0] ?? 0, st.timeouts?.[1] ?? 0];
   timeouts[color] = 0;
   const botColor = g.mode === "bot" ? other(color) : null;
-  const { state, events } = advance({ ...after, timeouts }, botColor, (g.botLevel === 2 ? 2 : 1) as BotLevel);
+  const { state, events } = advance({ ...after, timeouts, botNoise: st.botNoise }, botColor, botLevelOf(g));
   await commit(g, state, [{ color, dice: st.dice, steps }, ...events]);
   return getGame(p, id);
 }

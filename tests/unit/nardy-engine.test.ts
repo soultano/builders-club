@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { absOf, applyTurn, legalTurns, newGame, violatesPrime, type NardyState } from "@/modules/nardy/engine";
-import { chooseTurn } from "@/modules/nardy/bot";
+import { chooseTurn, nextNoise, TARGET_WIN } from "@/modules/nardy/bot";
 
 const empty = (): NardyState => ({
   points: new Array(24).fill(0),
@@ -112,7 +112,7 @@ describe("long nardy engine", () => {
     const roll = (): [number, number] => [1 + Math.floor(rand() * 6), 1 + Math.floor(rand() * 6)];
     let s = newGame(0, roll());
     for (let i = 0; i < 600 && s.winner === null; i++) {
-      const steps = chooseTurn(s, i % 2 === 0 ? 2 : 1, rand);
+      const steps = i % 2 === 0 ? chooseTurn(s, 2, rand) : chooseTurn(s, (i % 4 === 1 ? 1 : 3), rand, undefined, 0.3);
       s = applyTurn(s, steps);
       s.dice = roll();
       const total = (c: 0 | 1) => s.points.reduce((a, v) => a + (c === 0 ? Math.max(v, 0) : Math.max(-v, 0)), 0) + s.off[c];
@@ -120,5 +120,19 @@ describe("long nardy engine", () => {
       expect(total(1)).toBe(15);
     }
     expect(s.winner).not.toBeNull();
+  });
+
+  it("adaptive fallback strength balances at the target win rate", () => {
+    // one human win per (1 - p) / p losses keeps the strength where it started
+    const losses = Math.round((1 - TARGET_WIN) / TARGET_WIN);
+    let n = 0.4;
+    for (let k = 0; k < 5; k++) {
+      n = nextNoise(n, true);
+      for (let j = 0; j < losses; j++) n = nextNoise(n, false);
+    }
+    expect(n).toBeCloseTo(0.4, 2);
+    expect(nextNoise(0.05, true)).toBe(0);
+    expect(nextNoise(0.9, false)).toBe(0.9);
+    expect(nextNoise(0.4, true)).toBeLessThan(0.4);
   });
 });
