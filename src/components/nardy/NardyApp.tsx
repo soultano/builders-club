@@ -433,6 +433,23 @@ function Home({
         {board?.myPlace && board.myPlace > 50 && <p className="muted">#{board.myPlace} — {t.you}</p>}
       </div>
 
+      <button
+        className="card invite"
+        onClick={() => {
+          const url = "https://t.me/Claudebrouz_bot?start=nardy";
+          const w = webApp();
+          if (w) w.openTelegramLink(url);
+          else window.open(url, "_blank");
+        }}
+      >
+        <span className="invite-ico">🛠️</span>
+        <span className="invite-txt">
+          <b>{t.orderGame}</b>
+          <small className="muted">{t.orderGameSub}</small>
+        </span>
+        <span className="invite-go">›</span>
+      </button>
+
       <div className="lang-row">
         <span className="muted">🌐 {t.language}</span>
         <LangSwitch lang={lang} onChange={onLang} />

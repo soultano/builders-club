@@ -146,6 +146,20 @@ async function handlePrivate(m: TgMessage) {
   if (text.startsWith("/start")) {
     await reply(m.chat.id, welcome(lang), lang);
     const payload = text.split(" ")[1];
+    // count bot visits per source (site, club, nardy…) even when the person never writes
+    const u = m.from;
+    await db.lead
+      .create({
+        data: {
+          name: who(u).slice(0, 120),
+          telegram: u?.username ? `@${u.username}` : `tg:${m.chat.id}`,
+          source: "telegram_start",
+          topic: payload?.slice(0, 60) || null,
+          message: "/start",
+          locale: lang,
+        },
+      })
+      .catch(() => null);
     await relayToAdmins({ ...m, text: undefined }, `👋 <b>Новый человек в боте</b>${payload ? ` (start=${esc(payload)})` : ""}`, false);
     return;
   }
