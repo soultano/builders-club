@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Send } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Send } from "lucide-react";
 import { resolveLocale, type LocaleParams } from "@/lib/i18n/page";
 import { getPublicOverview } from "@/modules/analytics/public";
 import { ButtonLink, Container, cx } from "@/components/ui/primitives";
@@ -7,6 +7,8 @@ import { OverviewCards } from "@/components/dashboard/overview-cards";
 import { LeadForm } from "@/components/public/forms";
 import { formLabels } from "@/components/public/form-labels";
 import { PiggyBank } from "@/components/public/piggy-bank";
+import { ClubChat } from "@/components/public/club-chat";
+import { CLUB } from "@/content/club-chat";
 import { FOUNDERS, GAMES, SITE, formatUzs } from "@/content/site";
 
 export const dynamic = "force-dynamic";
@@ -29,11 +31,48 @@ export default async function HomePage({ params }: LocaleParams) {
   const { locale, t } = await resolveLocale(params);
   const L = t.landing;
   const overview = await getPublicOverview();
+  const joinHref = SITE.payBot ? `https://t.me/${SITE.payBot}?start=club` : `https://t.me/${SITE.telegram}`;
 
   return (
     <>
-      {/* 1. Hero: the farmed counter */}
+      {/* 0. Hero split in half: the club offer | the club chat, half-open */}
       <section>
+        <Container className="grid items-center gap-10 pt-8 pb-16 sm:pt-10 sm:pb-20 lg:grid-cols-2 lg:gap-14">
+          <div>
+            <p className="text-sm font-semibold text-muted">{CLUB.kicker[locale]}</p>
+            <h1 className="font-display mt-4 text-4xl font-bold leading-[1.05] sm:text-5xl">{CLUB.title[locale]}</h1>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">{CLUB.text[locale]}</p>
+            <ul className="mt-7 space-y-3">
+              {CLUB.gets.map((g) => (
+                <li key={g.en} className="flex gap-3">
+                  <Check size={20} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+                  <span>{g[locale]}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-9 flex flex-wrap items-center gap-3">
+              <a
+                href={joinHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-base font-semibold text-accent-fg hover:opacity-90"
+              >
+                <Send size={17} aria-hidden /> {CLUB.join[locale]}
+              </a>
+              <ButtonLink href="#prices" variant="secondary" className="rounded-full px-6 py-3 text-base">
+                {CLUB.services[locale]}
+              </ButtonLink>
+            </div>
+          </div>
+          <div>
+            <ClubChat locale={locale} joinHref={joinHref} />
+            <p className="mt-3 text-center text-xs text-muted">{CLUB.sample[locale]}</p>
+          </div>
+        </Container>
+      </section>
+
+      {/* 1. The farmed counter + studio pitch */}
+      <section className="border-t border-line">
         <Container className="max-w-4xl pt-14 pb-24 text-center sm:pt-16 sm:pb-28">
           <PiggyBank className="mx-auto h-60 w-auto sm:h-80" />
           <p className="font-display mt-2 text-5xl font-bold sm:text-7xl">
@@ -47,9 +86,9 @@ export default async function HomePage({ params }: LocaleParams) {
           </p>
           <p className="mt-2 text-sm text-muted">{L.farmedLabel}</p>
 
-          <h1 className="font-display mt-14 text-3xl font-bold leading-[1.1] sm:text-5xl">
+          <h2 className="font-display mt-14 text-3xl font-bold leading-[1.1] sm:text-5xl">
             {L.heroTitle} <span className="text-accent">{L.heroTitleAccent}</span>
-          </h1>
+          </h2>
           <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted">{L.heroSubtitle}</p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
             <ButtonLink href="#contact" className="rounded-full px-6 py-3 text-base">
