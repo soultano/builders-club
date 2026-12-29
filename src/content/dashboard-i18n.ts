@@ -38,6 +38,13 @@ type Dict = {
   bundleSave: (usd: string) => string;
   bundleCta: string;
   rateNote: (rate: string, date: string) => string;
+  topicsKicker: string;
+  topicsTitle: string;
+  topics: { title: string; text: string }[];
+  aboutKicker: string;
+  aboutTitle: string;
+  aboutText: string[];
+  aboutWrite: string;
 };
 
 export const T: Record<Lang, Dict> = {
@@ -70,6 +77,20 @@ export const T: Record<Lang, Dict> = {
     bundleSave: (usd) => `экономия ${usd}`,
     bundleCta: "Заказать пакет",
     rateNote: (r, d) => `Цена рекламы считается от охвата одного поста и числа подписчиков по рыночным ставкам Узбекистана и обновляется вместе с цифрами. Цены в сумах по курсу ЦБ Узбекистана: 1 $ = ${r} сум (${d}).`,
+    topicsKicker: "О чём каналы",
+    topicsTitle: "Технологии, Web3 и немного крипты",
+    topics: [
+      { title: "Технологии", text: "Нейросети, гаджеты и приложения. Что вышло, как этим пользоваться и как ИИ помогает в работе." },
+      { title: "Web3", text: "Блокчейн, Telegram-проекты и TON, NFT и токены: как это устроено и что в этом интересного." },
+      { title: "Крипта и финансы", text: "Частично: монеты, рынок и личные деньги. Без обещаний быстрого заработка." },
+    ],
+    aboutKicker: "Обо мне",
+    aboutTitle: "Привет, я Soul",
+    aboutText: [
+      "Веду каналы soulweb, soul life и uzsoul. Рассказываю про технологии, Web3 и крипту так, чтобы было понятно без подготовки.",
+      "Вместе с Kebl делаю Builders Club. С помощью ИИ мы собираем игры и ботов для Telegram, например Shirin Bozor, Warhummer и нарды @Narrdibot.",
+    ],
+    aboutWrite: "Написать мне",
   },
   uz: {
     htmlLang: "uz",
@@ -100,6 +121,20 @@ export const T: Record<Lang, Dict> = {
     bundleSave: (usd) => `${usd} tejaysiz`,
     bundleCta: "Paketga buyurtma",
     rateNote: (r, d) => `Reklama narxi bitta post qamrovi va obunachilar soniga qarab O‘zbekiston bozor stavkalari bo‘yicha hisoblanadi va raqamlar bilan birga yangilanadi. So‘mdagi narxlar O‘zbekiston Markaziy banki kursi bo‘yicha: 1 $ = ${r} so‘m (${d}).`,
+    topicsKicker: "Kanallar nima haqida",
+    topicsTitle: "Texnologiyalar, Web3 va biroz kripto",
+    topics: [
+      { title: "Texnologiyalar", text: "Neyrotarmoqlar, gadjetlar va ilovalar. Nima chiqdi, undan qanday foydalanish va sun’iy intellekt ishda qanday yordam beradi." },
+      { title: "Web3", text: "Blokcheyn, Telegram loyihalari va TON, NFT va tokenlar: bular qanday ishlaydi va nimasi qiziq." },
+      { title: "Kripto va moliya", text: "Qisman: tangalar, bozor va shaxsiy pul. Tez boyib ketish va’dalarisiz." },
+    ],
+    aboutKicker: "Men haqimda",
+    aboutTitle: "Salom, men Soul",
+    aboutText: [
+      "soulweb, soul life va uzsoul kanallarini yuritaman. Texnologiyalar, Web3 va kripto haqida tayyorgarliksiz ham tushunarli qilib gapiraman.",
+      "Kebl bilan birga Builders Club’ni qilyapmiz. Sun’iy intellekt yordamida Telegram uchun o‘yinlar va botlar yasaymiz, masalan Shirin Bozor, Warhummer va @Narrdibot nardasi.",
+    ],
+    aboutWrite: "Menga yozish",
   },
   en: {
     htmlLang: "en",
@@ -130,5 +165,19 @@ export const T: Record<Lang, Dict> = {
     bundleSave: (usd) => `you save ${usd}`,
     bundleCta: "Order the bundle",
     rateNote: (r, d) => `Ad prices follow reach per post and follower count at Uzbekistan market rates, and update with the numbers. UZS prices use the Central Bank of Uzbekistan rate: $1 = ${r} UZS (${d}).`,
+    topicsKicker: "What the channels are about",
+    topicsTitle: "Tech, Web3 and a bit of crypto",
+    topics: [
+      { title: "Tech", text: "AI tools, gadgets and apps: what came out, how to use it and how AI helps at work." },
+      { title: "Web3", text: "Blockchain, Telegram projects and TON, NFTs and tokens: how they work and what makes them interesting." },
+      { title: "Crypto and finance", text: "Some of it: coins, the market and personal money. No get-rich-quick promises." },
+    ],
+    aboutKicker: "About me",
+    aboutTitle: "Hi, I’m Soul",
+    aboutText: [
+      "I run soulweb, soul life and uzsoul, where I explain tech, Web3 and crypto so anyone can follow.",
+      "Together with Kebl I run Builders Club. We use AI to build Telegram games and bots such as Shirin Bozor, Warhummer and the @Narrdibot backgammon.",
+    ],
+    aboutWrite: "Message me",
   },
 };

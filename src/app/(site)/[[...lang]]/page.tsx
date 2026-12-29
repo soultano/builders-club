@@ -130,6 +130,40 @@ function Bundle({ ctx, retail }: { ctx: Ctx; retail: number }) {
   );
 }
 
+function Topics({ t }: { t: Ctx["t"] }) {
+  return (
+    <section className="mt-16 border-t border-white/10 pt-12">
+      <div className="text-xs font-semibold uppercase tracking-[0.2em] text-white/40">{t.topicsKicker}</div>
+      <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{t.topicsTitle}</h2>
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        {t.topics.map((x, i) => (
+          <div key={x.title} className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
+            <div className="text-sm font-bold tabular-nums text-[#f5cf6a]">0{i + 1}</div>
+            <h3 className="mt-2 text-lg font-bold">{x.title}</h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-white/60">{x.text}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function About({ t }: { t: Ctx["t"] }) {
+  return (
+    <section className="mt-12 grid gap-6 rounded-2xl border border-white/10 bg-white/[0.03] p-6 sm:grid-cols-[1fr_auto] sm:items-end sm:p-8">
+      <div>
+        <div className="text-xs font-semibold uppercase tracking-[0.2em] text-white/40">{t.aboutKicker}</div>
+        <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{t.aboutTitle}</h2>
+        {t.aboutText.map((p) => <p key={p} className="mt-3 max-w-2xl text-sm leading-relaxed text-white/65 sm:text-base">{p}</p>)}
+      </div>
+      <a href={`https://t.me/${SITE.telegram}`} target="_blank" rel="noreferrer"
+        className="justify-self-start rounded-full border border-white/20 px-6 py-3 font-bold transition hover:border-white/50 hover:bg-white/5 sm:justify-self-end">
+        {t.aboutWrite} · @{SITE.telegram}
+      </a>
+    </section>
+  );
+}
+
 function LangSwitch({ lang }: { lang: Lang }) {
   return (
     <nav className="flex gap-1 text-xs font-semibold uppercase">
@@ -182,6 +216,8 @@ export default async function Dashboard({ params }: { params: Promise<{ lang?: s
       </section>
       <Bundle ctx={ctx} retail={retail} />
       <p className="mt-4 text-xs text-white/35">{t.rateNote(ctx.nf.format(fx.rate), fx.date ?? "—")}</p>
+      <Topics t={t} />
+      <About t={t} />
     </main>
   );
 }
