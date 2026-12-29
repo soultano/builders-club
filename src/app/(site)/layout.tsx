@@ -13,8 +13,8 @@ export const metadata: Metadata = {
 
 export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ru" className={`h-full antialiased ${body.variable}`}>
-      <body className="min-h-full bg-[#0b0d10] text-[#e8e6e1] [font-family:var(--font-body)]">{children}</body>
+    <html lang="ru" className={`theme-dash h-full antialiased ${body.variable}`}>
+      <body className="min-h-full">{children}</body>
     </html>
   );
 }

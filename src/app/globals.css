@@ -153,3 +153,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .marquee-track, .caret::after, .piggy-drop, .piggy-body { animation: none; }
 }
+
+/* Channel dashboard (claudebro.uz "/"): dark page, set on <html class="theme-dash">. */
+.theme-dash {
+  --bc-bg: #0b0d10;
+  --bc-fg: #e8e6e1;
+  --bc-font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+}
