@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { Manrope } from "next/font/google";
 import { T, parseLang } from "@/content/dashboard-i18n";
+import { Snow } from "@/components/ui/snow";
 import "@/app/globals.css";
 
 const body = Manrope({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-body", display: "swap" });
@@ -27,7 +28,10 @@ export default async function SiteLayout({ children, params }: { children: React
   if (!l) notFound();
   return (
     <html lang={T[l].htmlLang} className={`theme-dash h-full antialiased ${body.variable}`}>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        {children}
+        <Snow />
+      </body>
     </html>
   );
 }

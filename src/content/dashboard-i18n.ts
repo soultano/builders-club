@@ -51,6 +51,13 @@ type Dict = {
   getTitle: string;
   get: string[];
   howCta: string;
+  nyRibbon: string;
+  nyKicker: string;
+  nyTitle: string;
+  nyText: string;
+  nyItems: { title: string; text: string }[];
+  nyTerms: string[];
+  nyCta: string;
 };
 
 export const T: Record<Lang, Dict> = {
@@ -108,6 +115,18 @@ export const T: Record<Lang, Dict> = {
       "Права на ролик: его можно запустить в таргет или выложить у себя",
     ],
     howCta: "Обсудить интеграцию",
+    nyRibbon: "Новогоднее предложение: игра, сайт, бот или видео за 500 000 сум",
+    nyKicker: "Новогоднее предложение",
+    nyTitle: "Игра, сайт, бот или видео под ключ",
+    nyText: "Одна цена за любой заказ. Делаем с помощью ИИ, быстро и без лишних созвонов.",
+    nyItems: [
+      { title: "Игра", text: "Игра в Telegram (Mini App) или в браузере. Например, наши нарды @Narrdibot." },
+      { title: "Сайт", text: "Лендинг или сайт компании с заявками в Telegram, на узбекском, русском и английском." },
+      { title: "Бот", text: "Telegram-бот для заявок, записи, магазина или поддержки, может работать с ИИ." },
+      { title: "Видео", text: "Ролики для Reels, Shorts и TikTok: сценарий, монтаж, субтитры и озвучка." },
+    ],
+    nyTerms: ["100% предоплата", "Начинаем сразу после оплаты", "Один заказ = одна игра, сайт, бот или видео"],
+    nyCta: "Заказать за 500 000 сум",
   },
   uz: {
     htmlLang: "uz",
@@ -163,6 +182,18 @@ export const T: Record<Lang, Dict> = {
       "Rolikka huquq: uni targetga qo‘yish yoki o‘zingizda joylash mumkin",
     ],
     howCta: "Integratsiyani muhokama qilish",
+    nyRibbon: "Yangi yil taklifi: o‘yin, sayt, bot yoki video 500 000 so‘m",
+    nyKicker: "Yangi yil taklifi",
+    nyTitle: "O‘yin, sayt, bot yoki video tayyor holda",
+    nyText: "Istalgan buyurtma uchun bitta narx. Sun’iy intellekt yordamida tez va ortiqcha qo‘ng‘iroqlarsiz qilamiz.",
+    nyItems: [
+      { title: "O‘yin", text: "Telegram (Mini App) yoki brauzer uchun o‘yin. Masalan, bizning @Narrdibot nardamiz." },
+      { title: "Sayt", text: "Landing yoki kompaniya sayti, arizalar Telegramga keladi, o‘zbek, rus va ingliz tillarida." },
+      { title: "Bot", text: "Arizalar, yozilish, do‘kon yoki qo‘llab-quvvatlash uchun Telegram-bot, sun’iy intellekt bilan ham." },
+      { title: "Video", text: "Reels, Shorts va TikTok uchun roliklar: ssenariy, montaj, subtitr va ovoz." },
+    ],
+    nyTerms: ["100% oldindan to‘lov", "To‘lovdan so‘ng darhol boshlaymiz", "Bitta buyurtma = bitta o‘yin, sayt, bot yoki video"],
+    nyCta: "500 000 so‘mga buyurtma",
   },
   en: {
     htmlLang: "en",
@@ -218,5 +249,17 @@ export const T: Record<Lang, Dict> = {
       "Rights to the video: run it as a paid ad or post it on your own channels",
     ],
     howCta: "Discuss an integration",
+    nyRibbon: "New Year offer: a game, website, bot or video for 500,000 UZS",
+    nyKicker: "New Year offer",
+    nyTitle: "A game, website, bot or video, turnkey",
+    nyText: "One price for any order. Built fast with AI, no endless calls.",
+    nyItems: [
+      { title: "Game", text: "A Telegram Mini App or browser game, like our backgammon @Narrdibot." },
+      { title: "Website", text: "A landing page or company site with leads sent to Telegram, in Uzbek, Russian and English." },
+      { title: "Bot", text: "A Telegram bot for leads, bookings, a shop or support, AI-powered if you like." },
+      { title: "Video", text: "Reels, Shorts and TikTok clips: script, editing, subtitles and voice-over." },
+    ],
+    nyTerms: ["100% prepayment", "We start right after payment", "One order = one game, website, bot or video"],
+    nyCta: "Order for 500,000 UZS",
   },
 };

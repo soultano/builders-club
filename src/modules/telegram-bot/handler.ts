@@ -216,7 +216,7 @@ async function handlePrivate(m: TgMessage) {
     await saveTurn(
       m.chat.id,
       "event",
-      payload?.startsWith("ad_")
+      payload?.startsWith("ad_") || payload === "ny_offer"
         ? `клиент открыл бота кнопкой «Заказать» на claudebro.uz, выбрал: ${describePayload(payload)}. Поздоровайся, назови цену именно этого варианта и спроси о продукте.`
         : `клиент запустил бота${payload ? ` (метка ${payload})` : ""}. Поздоровайся, в 2–3 предложениях скажи, что мы делаем рекламные интеграции-обзоры в наших каналах (и сайты/боты/игры), и спроси, что он хочет прорекламировать.`,
     );

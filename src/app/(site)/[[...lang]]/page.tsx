@@ -210,6 +210,62 @@ function HowWeWork({ t }: { t: Ctx["t"] }) {
   );
 }
 
+const NY_ICONS = [
+  // game
+  <path key="g" d="M6 11h4M8 9v4M15 12h.01M18 10h.01M17.3 5H6.7a4 4 0 0 0-3.96 3.43l-.7 4.9A2.6 2.6 0 0 0 4.6 16.3c.8 0 1.5-.4 2-1l1.3-1.6h8.2l1.3 1.6c.5.6 1.2 1 2 1a2.6 2.6 0 0 0 2.56-2.97l-.7-4.9A4 4 0 0 0 17.3 5Z" />,
+  // site
+  <path key="s" d="M3 5h18v14H3zM3 9h18M7 7h.01M10 7h.01" />,
+  // bot
+  <path key="b" d="M12 4v3M7 8h10a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3ZM9 13h.01M15 13h.01M10 16h4" />,
+  // video
+  <path key="v" d="M4 6h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM17 10l5-3v10l-5-3" />,
+];
+
+function NewYear({ ctx }: { ctx: Ctx }) {
+  const { t } = ctx;
+  const price = 500_000;
+  return (
+    <section id="ny" className="relative mt-16 scroll-mt-6 overflow-hidden rounded-3xl border border-[#f5cf6a]/25 bg-[radial-gradient(120%_90%_at_0%_0%,rgba(196,30,58,0.28),transparent_55%),radial-gradient(90%_80%_at_100%_100%,rgba(22,128,90,0.25),transparent_60%),#0d0f14] p-6 sm:p-10">
+      <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 size-64 rounded-full bg-[#f5cf6a]/10 blur-3xl" />
+      <div className="relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#f5cf6a]/30 bg-[#f5cf6a]/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#f5cf6a]">
+            <span aria-hidden>❄</span>{t.nyKicker}
+          </div>
+          <h2 className="mt-4 max-w-2xl text-4xl font-extrabold leading-[1.02] tracking-tight sm:text-6xl">{t.nyTitle}</h2>
+          <p className="mt-4 max-w-xl text-white/65 sm:text-lg">{t.nyText}</p>
+        </div>
+        <div className="lg:text-right">
+          <div className="bg-gradient-to-r from-[#fff3c4] via-[#f5cf6a] to-[#e3a23c] bg-clip-text text-5xl font-extrabold tabular-nums tracking-tight text-transparent sm:text-7xl">
+            {ctx.nf.format(price)} <span className="text-3xl sm:text-4xl">{t.sum}</span>
+          </div>
+          <div className="mt-1 text-sm tabular-nums text-white/50">(≈ {usd(ctx, Math.round(price / ctx.rate))})</div>
+        </div>
+      </div>
+      <div className="relative mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {t.nyItems.map((x, i) => (
+          <div key={x.title} className="group rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-[#f5cf6a]/40 hover:bg-white/[0.07]">
+            <svg viewBox="0 0 24 24" className="size-9 rounded-xl bg-[#f5cf6a]/15 p-1.5 text-[#f5cf6a]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              {NY_ICONS[i]}
+            </svg>
+            <h3 className="mt-4 text-lg font-bold">{x.title}</h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-white/60">{x.text}</p>
+          </div>
+        ))}
+      </div>
+      <div className="relative mt-8 flex flex-col gap-5 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
+        <ul className="flex flex-wrap gap-2">
+          {t.nyTerms.map((x) => (
+            <li key={x} className="rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/75">{x}</li>
+          ))}
+        </ul>
+        <a href={orderUrl("ny_offer")} target="_blank" rel="noreferrer"
+          className="shrink-0 rounded-full bg-[#f5cf6a] px-7 py-3.5 text-center font-extrabold text-black shadow-[0_0_40px_rgba(245,207,106,0.35)] transition hover:bg-[#ffe08a]">{t.nyCta} →</a>
+      </div>
+    </section>
+  );
+}
+
 function LangSwitch({ lang }: { lang: Lang }) {
   return (
     <nav className="flex gap-1 text-xs font-semibold uppercase">
@@ -235,6 +291,10 @@ export default async function Dashboard({ params }: { params: Promise<{ lang?: s
   const updated = counted.map((c) => c.updatedAt!.getTime()).sort().at(-1);
 
   return (
+    <>
+    <a href="#ny" className="block bg-gradient-to-r from-[#8e1630] via-[#b3263f] to-[#14684a] px-4 py-2 text-center text-xs font-semibold text-white sm:text-sm">
+      ❄ {t.nyRibbon} →
+    </a>
     <main className="mx-auto max-w-6xl px-5 py-12 sm:py-16">
       <header className="flex flex-col gap-8 border-b border-white/10 pb-10">
         <div className="flex items-center justify-between gap-4">
@@ -264,6 +324,8 @@ export default async function Dashboard({ params }: { params: Promise<{ lang?: s
       <p className="mt-4 text-xs text-white/35">{t.rateNote(ctx.nf.format(fx.rate), fx.date ?? "—")}</p>
       <Engagement ctx={ctx} channels={channels} />
       <HowWeWork t={t} />
+      <NewYear ctx={ctx} />
     </main>
+    </>
   );
 }
