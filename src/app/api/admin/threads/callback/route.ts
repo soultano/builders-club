@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     const username = await connectThreads(code.replace(/#_$/, ""), new URL("/api/admin/threads/callback", req.url).toString());
     await audit(db, { actorId: user.id, action: "integration.threads.connect", entityType: "integration", entityId: `@${username}` }).catch(() => null);
     await collectSocial().catch(() => null);
-    revalidatePath("/");
+    revalidatePath("/", "layout");
     return back(`ok_${encodeURIComponent(username)}`);
   } catch (e) {
     return back(encodeURIComponent((e instanceof Error ? e.message : "error").slice(0, 120)));

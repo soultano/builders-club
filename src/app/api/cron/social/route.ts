@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   try {
     assertCronSecret(req);
     const results = await collectSocial();
-    revalidatePath("/");
+    revalidatePath("/", "layout");
     return ok({ results });
   } catch (e) {
     return handleError(e);

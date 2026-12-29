@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     const usernames = await connectInstagram(code.replace(/#_$/, ""), new URL("/api/admin/instagram/callback", req.url).toString());
     await audit(db, { actorId: user.id, action: "integration.instagram.connect", entityType: "integration", entityId: usernames.map((u) => `@${u}`).join(",") }).catch(() => null);
     await collectSocial().catch(() => null);
-    revalidatePath("/");
+    revalidatePath("/", "layout");
     return back(`ok_${encodeURIComponent(usernames.join(", @"))}`);
   } catch (e) {
     return back(encodeURIComponent((e instanceof Error ? e.message : "error").slice(0, 120)));

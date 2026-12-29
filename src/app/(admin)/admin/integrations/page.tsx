@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-html-link-for-pages -- the OAuth "connect" buttons go to API routes and need a full page navigation */
 import Link from "next/link";
 import { AdminPageTitle } from "@/components/admin/page-title";
 import { Badge, Table, Td, buttonClass } from "@/components/ui/primitives";
@@ -5,6 +6,7 @@ import { requirePageUser } from "@/lib/auth/guard";
 import { db } from "@/lib/database/client";
 import { getProvider } from "@/modules/integrations/registry";
 import { instagramConfigured } from "@/modules/social/instagram";
+import { connectedYouTubeChannels, youtubeAnalyticsConfigured } from "@/modules/social/youtube-analytics";
 import { threadsConfigured } from "@/modules/social/threads";
 
 function freshness(d: Date | null, freqMin: number | null) {
@@ -14,9 +16,10 @@ function freshness(d: Date | null, freqMin: number | null) {
   return freqMin && ageMin > freqMin * 2 ? `${label} (stale)` : label;
 }
 
-export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ instagram?: string; threads?: string }> }) {
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ instagram?: string; threads?: string; youtube?: string }> }) {
   await requirePageUser("integrations.read");
-  const { instagram: ig, threads: th } = await searchParams;
+  const { instagram: ig, threads: th, youtube: yt } = await searchParams;
+  const ytChannels = await connectedYouTubeChannels().catch(() => []);
   const rows = await db.integration.findMany({ orderBy: [{ status: "asc" }, { name: "asc" }], include: { project: { select: { name: true } }, channel: { select: { name: true } } } });
   return (
     <>
@@ -56,6 +59,27 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           <a href="/api/admin/threads/connect" className={buttonClass("primary")}>Подключить Threads</a>
         ) : (
           <span className="text-sm text-muted">Нужны THREADS_APP_ID и THREADS_APP_SECRET</span>
+        )}
+      </section>
+      <section className="mb-6 flex flex-wrap items-center gap-4 rounded-card border border-line p-4">
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold">YouTube Analytics → дашборд claudebro.uz</div>
+          <div className="text-sm text-muted">
+            Вход через Google: просмотры за 30 дней как в Studio, со старыми видео. Пароль не передаётся, токен хранится зашифрованным. Один вход = один канал: если Google спросит, выберите сам канал (soul life, Vice Decoded, Пятое полушарие).
+          </div>
+          {ytChannels.length > 0 && (
+            <div className="mt-2 text-sm">Подключены: {ytChannels.map((c) => `${c.name}${c.status === "CONNECTED" ? "" : ` (${c.status}${c.lastError ? `: ${c.lastError}` : ""})`}`).join(", ")}</div>
+          )}
+          {yt && (
+            <div className="mt-2 text-sm font-medium">
+              {yt.startsWith("ok_") ? `Подключён @${yt.slice(3)}, цифры уже на дашборде.` : `Не получилось: ${yt}`}
+            </div>
+          )}
+        </div>
+        {youtubeAnalyticsConfigured() ? (
+          <a href="/api/admin/youtube/connect" className={buttonClass("primary")}>Подключить YouTube</a>
+        ) : (
+          <span className="text-sm text-muted">Нужны GOOGLE_CLIENT_ID и GOOGLE_CLIENT_SECRET</span>
         )}
       </section>
       <Table head={["Integration", "Type", "Auth", "Implementation", "Capabilities", "Status", "Last success", "Last error", "Linked to"]}>
