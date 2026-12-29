@@ -3,6 +3,7 @@ import { db } from "@/lib/database/client";
 import { CHANNELS, type Channel } from "@/content/channels";
 import { readTelegram, readYouTube, type Reading } from "./collectors";
 import { readInstagram } from "./instagram";
+import { readThreads } from "./threads";
 
 const today = () => new Date(new Date().toISOString().slice(0, 10));
 
@@ -10,6 +11,7 @@ async function read(c: Channel): Promise<Reading | null> {
   if (c.platform === "telegram") return readTelegram(c.handle);
   if (c.platform === "youtube") return readYouTube(c.handle);
   if (c.platform === "instagram") return readInstagram(c.handle); // null until the account is connected in /admin/integrations
+  if (c.platform === "threads") return readThreads(c.handle);
   return null; // needs an official API connection first
 }
 

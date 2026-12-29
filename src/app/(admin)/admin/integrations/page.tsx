@@ -5,6 +5,7 @@ import { requirePageUser } from "@/lib/auth/guard";
 import { db } from "@/lib/database/client";
 import { getProvider } from "@/modules/integrations/registry";
 import { instagramConfigured } from "@/modules/social/instagram";
+import { threadsConfigured } from "@/modules/social/threads";
 
 function freshness(d: Date | null, freqMin: number | null) {
   if (!d) return "never";
@@ -13,9 +14,9 @@ function freshness(d: Date | null, freqMin: number | null) {
   return freqMin && ageMin > freqMin * 2 ? `${label} (stale)` : label;
 }
 
-export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ instagram?: string }> }) {
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ instagram?: string; threads?: string }> }) {
   await requirePageUser("integrations.read");
-  const ig = (await searchParams).instagram;
+  const { instagram: ig, threads: th } = await searchParams;
   const rows = await db.integration.findMany({ orderBy: [{ status: "asc" }, { name: "asc" }], include: { project: { select: { name: true } }, channel: { select: { name: true } } } });
   return (
     <>
@@ -39,6 +40,22 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           <a href="/api/admin/instagram/connect" className={buttonClass("primary")}>Подключить Instagram</a>
         ) : (
           <span className="text-sm text-muted">Нужны META_APP_ID, META_APP_SECRET и META_IG_CONFIG_ID</span>
+        )}
+      </section>
+      <section className="mb-6 flex flex-wrap items-center gap-4 rounded-card border border-line p-4">
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold">Threads → дашборд claudebro.uz</div>
+          <div className="text-sm text-muted">Официальный вход Threads. Пароль не передаётся, токен хранится зашифрованным и продлевается сам. Один вход = один аккаунт.</div>
+          {th && (
+            <div className="mt-2 text-sm font-medium">
+              {th.startsWith("ok_") ? `Подключён @${th.slice(3)}, цифры уже на дашборде.` : `Не получилось: ${th}`}
+            </div>
+          )}
+        </div>
+        {threadsConfigured() ? (
+          <a href="/api/admin/threads/connect" className={buttonClass("primary")}>Подключить Threads</a>
+        ) : (
+          <span className="text-sm text-muted">Нужны THREADS_APP_ID и THREADS_APP_SECRET</span>
         )}
       </section>
       <Table head={["Integration", "Type", "Auth", "Implementation", "Capabilities", "Status", "Last success", "Last error", "Linked to"]}>

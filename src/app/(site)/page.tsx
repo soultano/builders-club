@@ -94,7 +94,7 @@ export default async function Dashboard() {
         </div>
         <p className="text-sm text-white/40">
           {updated ? `Обновлено ${new Date(updated).toLocaleString("ru-RU", { timeZone: "Asia/Tashkent", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} (Ташкент). ` : ""}
-          Цифры собираются автоматически раз в день: публичные страницы Telegram и YouTube, официальный API Instagram.
+          Цифры собираются автоматически раз в день: публичные страницы Telegram и YouTube, официальные API Instagram и Threads.
         </p>
       </header>
       <section className="mt-8 flex flex-col gap-2">
