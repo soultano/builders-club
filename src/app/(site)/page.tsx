@@ -36,9 +36,9 @@ function Row({ c }: { c: ChannelStats }) {
     <a href={c.url} target="_blank" rel="noreferrer" className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 transition hover:border-white/25 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_6rem_6rem]">
       <div className="flex min-w-0 items-center gap-2.5">
         <span className="inline-block size-2 shrink-0 rounded-full" style={{ background: p.color }} />
-        <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wider" style={{ color: p.color }}>{p.name}</span>
+        <span className="hidden shrink-0 text-[11px] font-semibold uppercase tracking-wider sm:inline" style={{ color: p.color }}>{p.name}</span>
         <span className="truncate font-bold">{c.title}</span>
-        <span className="shrink-0 rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-white/45">{c.owner}</span>
+        <span className="hidden shrink-0 rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-white/45 sm:inline">{c.owner}</span>
       </div>
       {live ? (
         <>
@@ -56,6 +56,7 @@ function Row({ c }: { c: ChannelStats }) {
           </div>
           <div className="hidden justify-self-end sm:block"><Spark points={c.history.map((h) => h.views30d ?? 0)} color={p.color} /></div>
           <div className="col-span-2 flex gap-4 text-[11px] text-white/40 sm:hidden">
+            <span style={{ color: p.color }}>{p.name}</span>
             <span>{fmt(c.followers)} подписчиков</span>
             <span>{fmt(c.posts30d)} {c.platform === "youtube" ? "видео" : "постов"}/30 дн</span>
           </div>
