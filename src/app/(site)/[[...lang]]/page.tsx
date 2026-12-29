@@ -1,0 +1,183 @@
+import { notFound } from "next/navigation";
+import { getDashboard, type ChannelStats } from "@/modules/social/service";
+import { usdToUzs } from "@/modules/social/usd-rate";
+import { BUNDLE_RETAIL_USD, BUNDLE_USD, CHANNELS, PUBLIC_PLATFORMS, type Platform } from "@/content/channels";
+import { LANGS, T, langPath, parseLang, type Lang } from "@/content/dashboard-i18n";
+import { SITE } from "@/content/site";
+
+export const revalidate = 3600;
+export const dynamicParams = false;
+export function generateStaticParams() {
+  return [{ lang: [] }, { lang: ["uz"] }, { lang: ["en"] }];
+}
+
+const PLATFORM: Record<Platform, { name: string; color: string }> = {
+  telegram: { name: "Telegram", color: "#2aabee" },
+  youtube: { name: "YouTube", color: "#ff3b30" },
+  instagram: { name: "Instagram", color: "#e1306c" },
+  tiktok: { name: "TikTok", color: "#25f4ee" },
+  threads: { name: "Threads", color: "#bdbdbd" },
+};
+
+const BOT = SITE.payBot ?? "Claudebrouz_bot";
+/** Telegram deep link; payload is logged by the leads bot (only [A-Za-z0-9_-], ≤64). */
+const orderUrl = (payload: string) => `https://t.me/${BOT}?start=${payload.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64)}`;
+
+type Ctx = { t: (typeof T)[Lang]; nf: Intl.NumberFormat; rate: number; lang: Lang };
+
+const fmt = (ctx: Ctx, n: number | null) => (n == null ? "—" : ctx.nf.format(n));
+const short = (ctx: Ctx, n: number) =>
+  n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".0", "")} ${ctx.t.mln}` : n >= 1e4 ? `${Math.round(n / 1e3)} ${ctx.t.thousand}` : fmt(ctx, n);
+/** UZS rounded to 10 000 so prices read cleanly. */
+const uzs = (ctx: Ctx, usd: number) => `${ctx.nf.format(Math.round((usd * ctx.rate) / 10_000) * 10_000)} ${ctx.t.sum}`;
+const usd = (ctx: Ctx, n: number) => `$${ctx.nf.format(n)}`;
+
+function Spark({ points, color }: { points: number[]; color: string }) {
+  if (points.length < 2) return <div className="h-6 w-24" aria-hidden />;
+  const max = Math.max(...points), min = Math.min(...points), w = 96, h = 24;
+  const d = points
+    .map((p, i) => `${i ? "L" : "M"}${((i / (points.length - 1)) * w).toFixed(1)},${(h - ((p - min) / (max - min || 1)) * (h - 4) - 2).toFixed(1)}`)
+    .join(" ");
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-6 w-24" preserveAspectRatio="none" aria-hidden>
+      <path d={d} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function Price({ ctx, c }: { ctx: Ctx; c: ChannelStats }) {
+  return (
+    <a href={orderUrl(`ad_${c.key.replace(":", "_")}`)} target="_blank" rel="noreferrer" title={ctx.t.adPrice}
+      className="group flex items-center justify-end gap-2 rounded-lg px-2 py-1 text-right transition hover:bg-[#f5cf6a]/10">
+      <span>
+        <span className="block font-extrabold tabular-nums leading-tight text-[#f5cf6a]">{uzs(ctx, c.priceUsd)}</span>
+        <span className="block text-[11px] tabular-nums text-white/45">({usd(ctx, c.priceUsd)}) · {ctx.t.order} →</span>
+      </span>
+    </a>
+  );
+}
+
+function Row({ ctx, c }: { ctx: Ctx; c: ChannelStats }) {
+  const p = PLATFORM[c.platform];
+  const live = c.updatedAt != null;
+  const monthly = c.gained30d ?? c.views30d;
+  const yt = c.platform === "youtube";
+  return (
+    <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 transition hover:border-white/25 lg:grid-cols-[minmax(0,1fr)_7rem_7rem_6rem_6rem_9.5rem]">
+      <a href={c.url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-2.5 hover:underline">
+        <span className="inline-block size-2 shrink-0 rounded-full" style={{ background: p.color }} />
+        <span className="hidden shrink-0 text-[11px] font-semibold uppercase tracking-wider sm:inline" style={{ color: p.color }}>{p.name}</span>
+        <span className="truncate font-bold">{c.title}</span>
+        <span className="hidden shrink-0 rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-white/45 sm:inline">{c.owner}</span>
+      </a>
+      {live ? (
+        <>
+          <div className="text-right">
+            <div className="text-lg font-extrabold tabular-nums leading-tight">{fmt(ctx, monthly)}</div>
+            <div className="text-[11px] text-white/40">{ctx.t.views30}</div>
+          </div>
+          <div className="hidden text-right lg:block">
+            <div className="font-semibold tabular-nums leading-tight">{fmt(ctx, c.followers)}</div>
+            <div className="text-[11px] text-white/40">{ctx.t.followersCol}</div>
+          </div>
+          <div className="hidden text-right lg:block">
+            <div className="font-semibold tabular-nums leading-tight">{fmt(ctx, c.posts30d)}</div>
+            <div className="text-[11px] text-white/40">{ctx.t.posts30(yt)}</div>
+          </div>
+          <div className="hidden justify-self-end lg:block"><Spark points={c.history.map((h) => h.views30d ?? 0)} color={p.color} /></div>
+          <div className="text-[11px] text-white/40 lg:hidden flex flex-wrap gap-x-4">
+            <span className="sm:hidden" style={{ color: p.color }}>{p.name}</span>
+            <span>{fmt(ctx, c.followers)} {ctx.t.followers}</span>
+            <span>{fmt(ctx, c.posts30d)} {ctx.t.postsShort(yt)}/30</span>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="text-right text-xs text-white/35 lg:col-span-4">
+            {PUBLIC_PLATFORMS.includes(c.platform) ? ctx.t.waitCollect : ctx.t.waitConnect}
+          </div>
+          <div className="lg:hidden" />
+        </>
+      )}
+      <Price ctx={ctx} c={c} />
+    </div>
+  );
+}
+
+function Bundle({ ctx }: { ctx: Ctx }) {
+  const save = BUNDLE_RETAIL_USD - BUNDLE_USD;
+  return (
+    <section className="mt-10 grid gap-6 rounded-2xl border border-[#f5cf6a]/30 bg-[#f5cf6a]/[0.06] p-6 sm:grid-cols-[1fr_auto] sm:items-center sm:p-8">
+      <div>
+        <div className="text-xs font-semibold uppercase tracking-[0.2em] text-[#f5cf6a]/80">{ctx.t.bundleKicker}</div>
+        <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{ctx.t.bundleTitle}</h2>
+        <p className="mt-2 max-w-xl text-sm text-white/60">{ctx.t.bundleText(CHANNELS.length)}</p>
+      </div>
+      <div className="flex flex-col items-start gap-3 sm:items-end">
+        <div className="text-sm text-white/45">
+          {ctx.t.bundleRetail}: <s className="tabular-nums">{uzs(ctx, BUNDLE_RETAIL_USD)} ({usd(ctx, BUNDLE_RETAIL_USD)})</s>
+        </div>
+        <div className="text-right">
+          <div className="text-4xl font-extrabold tabular-nums tracking-tight text-[#f5cf6a] sm:text-5xl">{uzs(ctx, BUNDLE_USD)}</div>
+          <div className="mt-1 text-sm tabular-nums text-white/60">({usd(ctx, BUNDLE_USD)}) · {ctx.t.bundleSave(usd(ctx, save))}</div>
+        </div>
+        <a href={orderUrl("ad_bundle")} target="_blank" rel="noreferrer"
+          className="rounded-full bg-[#f5cf6a] px-6 py-3 font-bold text-black transition hover:bg-[#ffe08a]">{ctx.t.bundleCta}</a>
+      </div>
+    </section>
+  );
+}
+
+function LangSwitch({ lang }: { lang: Lang }) {
+  return (
+    <nav className="flex gap-1 text-xs font-semibold uppercase">
+      {LANGS.map((l) => (
+        <a key={l} href={langPath(l)} hrefLang={l} aria-current={l === lang ? "page" : undefined}
+          className={`rounded-full px-2.5 py-1 transition ${l === lang ? "bg-white/15 text-white" : "text-white/45 hover:text-white"}`}>{l}</a>
+      ))}
+    </nav>
+  );
+}
+
+export default async function Dashboard({ params }: { params: Promise<{ lang?: string[] }> }) {
+  const lang = parseLang((await params).lang);
+  if (!lang) notFound();
+  const t = T[lang];
+  const [channels, fx] = await Promise.all([getDashboard(), usdToUzs()]);
+  const ctx: Ctx = { t, lang, rate: fx.rate, nf: new Intl.NumberFormat(t.locale === "en-US" ? "en-US" : "ru-RU") };
+  const counted = channels.filter((c) => c.updatedAt);
+  const totalViews = counted.reduce((s, c) => s + (c.gained30d ?? c.views30d ?? 0), 0);
+  const totalFollowers = counted.reduce((s, c) => s + (c.followers ?? 0), 0);
+  const updated = counted.map((c) => c.updatedAt!.getTime()).sort().at(-1);
+
+  return (
+    <main className="mx-auto max-w-6xl px-5 py-12 sm:py-16">
+      <header className="flex flex-col gap-8 border-b border-white/10 pb-10">
+        <div className="flex items-center justify-between gap-4">
+          <div className="text-sm font-semibold uppercase tracking-[0.2em] text-white/40">{t.kicker}</div>
+          <LangSwitch lang={lang} />
+        </div>
+        <h1 className="max-w-3xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">{t.title}</h1>
+        <div className="flex flex-wrap gap-x-12 gap-y-6">
+          <div>
+            <div className="text-5xl font-extrabold tabular-nums tracking-tight text-[#f5cf6a] sm:text-7xl">{short(ctx, totalViews)}</div>
+            <div className="mt-1 text-sm text-white/50">{t.totalViews}</div>
+          </div>
+          <div>
+            <div className="text-5xl font-extrabold tabular-nums tracking-tight sm:text-7xl">{short(ctx, totalFollowers)}</div>
+            <div className="mt-1 text-sm text-white/50">{t.followers}</div>
+          </div>
+        </div>
+        <p className="text-sm text-white/40">
+          {updated ? t.updated(new Date(updated).toLocaleString(t.locale, { timeZone: "Asia/Tashkent", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })) : ""}
+          {t.source}
+        </p>
+      </header>
+      <section className="mt-8 flex flex-col gap-2">
+        {channels.map((c) => <Row key={c.key} ctx={ctx} c={c} />)}
+      </section>
+      <Bundle ctx={ctx} />
+      <p className="mt-4 text-xs text-white/35">{t.rateNote(ctx.nf.format(fx.rate), fx.date ?? "—")}</p>
+    </main>
+  );
+}

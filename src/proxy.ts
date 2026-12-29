@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * 1) Public site: the channel dashboard at "/". Old /uz|/ru|/en links redirect there.
+ * 1) Public site: the channel dashboard at "/" (ru), "/uz" and "/en". Old deeper locale links redirect to their language root.
  * 2) /admin: optimistic check for a session cookie (real authorization happens
  *    server-side in every admin page/action/route — never rely on this alone).
  */
@@ -21,10 +21,11 @@ export function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // The old locale-prefixed site (/uz, /ru, /en/...) is gone: send those links to the dashboard.
-  if (/^\/(uz|ru|en)(\/|$)/.test(pathname)) {
+  // Old locale-prefixed pages (/ru/..., /uz/services, /en/...) are gone: send them to the dashboard in that language.
+  const old = /^\/(uz|ru|en)(\/.*)?$/.exec(pathname);
+  if (old && (old[1] === "ru" || (old[2] && old[2] !== "/"))) {
     const url = req.nextUrl.clone();
-    url.pathname = "/";
+    url.pathname = old[1] === "ru" ? "/" : `/${old[1]}`;
     url.search = "";
     return NextResponse.redirect(url);
   }
