@@ -79,6 +79,7 @@ ${offer}
 export function describePayload(payload: string): string {
   if (payload === "ad_bundle") return "пакет всех каналов";
   if (payload === "ad_howto") return "блок «как мы делаем рекламу» (канал не выбран)";
+  if (payload === "ny_offer") return "новогоднее предложение: любой заказ (игра, сайт, бот или видео) за 500 000 сум";
   const c = CHANNELS.find((x) => `ad_${x.key.replace(":", "_")}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64) === payload);
   return c ? `канал ${PLATFORM[c.platform]} «${c.title}»` : `метка ${payload}`;
 }
