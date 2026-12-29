@@ -16,55 +16,53 @@ const short = (n: number) =>
   n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".0", "")} млн` : n >= 1e4 ? `${Math.round(n / 1e3)} тыс` : fmt(n);
 
 function Spark({ points, color }: { points: number[]; color: string }) {
-  if (points.length < 2) return <div className="h-10 text-xs text-white/30">график появится через пару дней</div>;
-  const max = Math.max(...points), min = Math.min(...points), w = 240, h = 40;
+  if (points.length < 2) return <div className="h-6 w-24" aria-hidden />;
+  const max = Math.max(...points), min = Math.min(...points), w = 96, h = 24;
   const d = points
     .map((p, i) => `${i ? "L" : "M"}${((i / (points.length - 1)) * w).toFixed(1)},${(h - ((p - min) / (max - min || 1)) * (h - 4) - 2).toFixed(1)}`)
     .join(" ");
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-10 w-full" preserveAspectRatio="none" aria-hidden>
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-6 w-24" preserveAspectRatio="none" aria-hidden>
       <path d={d} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
 
-function Card({ c }: { c: ChannelStats }) {
+function Row({ c }: { c: ChannelStats }) {
   const p = PLATFORM[c.platform];
-  const live = PUBLIC_PLATFORMS.includes(c.platform);
+  const live = PUBLIC_PLATFORMS.includes(c.platform) && c.updatedAt;
   const monthly = c.gained30d ?? c.views30d;
   return (
-    <a href={c.url} target="_blank" rel="noreferrer" className="group flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-white/25">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider" style={{ color: p.color }}>
-            <span className="inline-block size-2 rounded-full" style={{ background: p.color }} />
-            {p.name}
-          </div>
-          <div className="mt-1 truncate text-lg font-bold">{c.title}</div>
-        </div>
-        <span className="shrink-0 rounded-full bg-white/5 px-2.5 py-1 text-xs text-white/50">{c.owner}</span>
+    <a href={c.url} target="_blank" rel="noreferrer" className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 transition hover:border-white/25 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_6rem_6rem]">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="inline-block size-2 shrink-0 rounded-full" style={{ background: p.color }} />
+        <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wider" style={{ color: p.color }}>{p.name}</span>
+        <span className="truncate font-bold">{c.title}</span>
+        <span className="shrink-0 rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-white/45">{c.owner}</span>
       </div>
-      {live && c.updatedAt ? (
+      {live ? (
         <>
-          <div>
-            <div className="text-4xl font-extrabold tabular-nums tracking-tight">{fmt(monthly)}</div>
-            <div className="mt-1 text-sm text-white/50">
-              {c.gained30d != null ? "просмотров за 30 дней" : c.platform === "youtube" ? "просмотров у видео за 30 дней" : "просмотров у постов за 30 дней"}
-            </div>
+          <div className="text-right">
+            <div className="text-lg font-extrabold tabular-nums leading-tight">{fmt(monthly)}</div>
+            <div className="text-[11px] text-white/40">просмотров/30 дн</div>
           </div>
-          <Spark points={c.history.map((h) => h.views30d ?? 0)} color={p.color} />
-          <dl className="grid grid-cols-2 gap-3 border-t border-white/10 pt-4 text-sm">
-            <div><dt className="text-white/40">Подписчики</dt><dd className="font-semibold tabular-nums">{fmt(c.followers)}</dd></div>
-            <div><dt className="text-white/40">{c.platform === "youtube" ? "Видео за 30 дней" : "Постов за 30 дней"}</dt><dd className="font-semibold tabular-nums">{fmt(c.posts30d)}</dd></div>
-            {c.totalViews != null && (
-              <div className="col-span-2"><dt className="text-white/40">Просмотров за всё время</dt><dd className="font-semibold tabular-nums">{fmt(c.totalViews)}</dd></div>
-            )}
-          </dl>
+          <div className="hidden text-right sm:block">
+            <div className="font-semibold tabular-nums leading-tight">{fmt(c.followers)}</div>
+            <div className="text-[11px] text-white/40">подписчиков</div>
+          </div>
+          <div className="hidden text-right sm:block">
+            <div className="font-semibold tabular-nums leading-tight">{fmt(c.posts30d)}</div>
+            <div className="text-[11px] text-white/40">{c.platform === "youtube" ? "видео/30 дн" : "постов/30 дн"}</div>
+          </div>
+          <div className="hidden justify-self-end sm:block"><Spark points={c.history.map((h) => h.views30d ?? 0)} color={p.color} /></div>
+          <div className="col-span-2 flex gap-4 text-[11px] text-white/40 sm:hidden">
+            <span>{fmt(c.followers)} подписчиков</span>
+            <span>{fmt(c.posts30d)} {c.platform === "youtube" ? "видео" : "постов"}/30 дн</span>
+          </div>
         </>
       ) : (
-        <div className="flex flex-1 flex-col justify-end gap-1 text-sm text-white/45">
-          <div className="text-4xl font-extrabold text-white/15">—</div>
-          {live ? "Первые цифры появятся после ближайшего сбора" : "Ждёт подключения аккаунта"}
+        <div className="text-right text-xs text-white/35 sm:col-span-4">
+          {PUBLIC_PLATFORMS.includes(c.platform) ? "цифры после ближайшего сбора" : "ждёт подключения аккаунта"}
         </div>
       )}
     </a>
@@ -98,8 +96,8 @@ export default async function Dashboard() {
           Цифры собираются автоматически раз в день с публичных страниц каналов.
         </p>
       </header>
-      <section className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {channels.map((c) => <Card key={c.key} c={c} />)}
+      <section className="mt-8 flex flex-col gap-2">
+        {channels.map((c) => <Row key={c.key} c={c} />)}
       </section>
     </main>
   );

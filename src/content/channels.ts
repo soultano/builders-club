@@ -18,6 +18,7 @@ export const CHANNELS: Channel[] = [
   ch("telegram", "soulweb", "soulweb", "Soul", "https://t.me/soulweb"),
   ch("telegram", "uzb_notcoin_chanel", "Notcoin Uzbekistan", "Soul", "https://t.me/uzb_notcoin_chanel"),
   ch("youtube", "soullife", "soul life", "Soul", "https://www.youtube.com/@soullife"),
+  ch("youtube", "vicedecode", "Vice Decode · GTA", "Soul", "https://www.youtube.com/@vicedecode"),
   ch("instagram", "uzsoul", "uzsoul", "Soul", "https://www.instagram.com/uzsoul/"),
   ch("threads", "uzsoul", "uzsoul", "Soul", "https://www.threads.com/@uzsoul"),
   ch("telegram", "rustamov_lab", "rustamov_lab", "Kebl", "https://t.me/rustamov_lab"),

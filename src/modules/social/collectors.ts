@@ -78,6 +78,29 @@ export async function readYouTube(handle: string): Promise<Reading> {
     posts++;
     views += m[1] === "No" ? 0 : parseCount(m[1]) || 0;
   }
+  // Shorts carry no date on the list page: open each recent one (newest first) and stop at the first older than 30 days.
+  const shorts = await page(`https://www.youtube.com/@${handle}/shorts?hl=en&gl=US`);
+  const ids = [...new Set([...shorts.matchAll(/"reelWatchEndpoint":\{"videoId":"([\w-]{11})"/g)].map((m) => m[1]))].slice(0, 40);
+  const cutoff = Date.now() - 30 * 86_400_000;
+  for (let i = 0; i < ids.length; i += 8) {
+    const batch = await Promise.all(
+      ids.slice(i, i + 8).map(async (id) => {
+        const html = await page(`https://www.youtube.com/shorts/${id}?hl=en`).catch(() => "");
+        const date = /"publishDate":"([^"]+)"/.exec(html)?.[1];
+        const count = /"viewCount":"(\d+)"/.exec(html)?.[1];
+        return date ? { at: Date.parse(date), views: Number(count ?? 0) } : null;
+      }),
+    );
+    let older = false;
+    for (const b of batch) {
+      if (!b) continue;
+      if (b.at < cutoff) { older = true; continue; }
+      posts++;
+      views += b.views;
+    }
+    if (older) break;
+  }
+
   return {
     followers: subs ? parseCount(subs) : null,
     totalViews: total ? parseCount(total) : null,
