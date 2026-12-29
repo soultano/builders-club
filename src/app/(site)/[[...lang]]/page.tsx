@@ -130,21 +130,26 @@ function Bundle({ ctx, retail }: { ctx: Ctx; retail: number }) {
   );
 }
 
-/** Average views of one post as a share of followers (no likes/comments data yet). */
-const reachRate = (c: ChannelStats) => {
+/** Channels below this follower count are left out: a viral video on a tiny channel gives a meaningless %. */
+const ER_MIN_FOLLOWERS = 1000;
+/** Average views of one post and that as a share of followers (no likes/comments data yet). */
+const postReach = (c: ChannelStats) => {
   const views = c.gained30d ?? c.views30d;
-  if (!c.updatedAt || !views || !c.posts30d || !c.followers) return null;
-  return views / c.posts30d / c.followers;
+  if (!c.updatedAt || !views || !c.posts30d || !c.followers || c.followers < ER_MIN_FOLLOWERS) return null;
+  const perPost = views / c.posts30d;
+  return { perPost, r: perPost / c.followers, followers: c.followers };
 };
 const pct = (ctx: Ctx, r: number) => `${ctx.nf.format(Math.round(r * 100))}%`;
 
 function Engagement({ ctx, channels }: { ctx: Ctx; channels: ChannelStats[] }) {
   const rows = channels
-    .map((c) => ({ c, r: reachRate(c) }))
-    .filter((x): x is { c: ChannelStats; r: number } => x.r != null)
-    .sort((a, b) => b.r - a.r);
+    .map((c) => ({ c, x: postReach(c) }))
+    .filter((v): v is { c: ChannelStats; x: NonNullable<ReturnType<typeof postReach>> } => v.x != null)
+    .sort((a, b) => b.x.r - a.x.r)
+    .map(({ c, x }) => ({ c, ...x }));
   if (!rows.length) return null;
-  const avg = rows.reduce((s, x) => s + x.r, 0) / rows.length;
+  /** weighted: all views per post over all followers */
+  const avg = rows.reduce((s, x) => s + x.perPost, 0) / rows.reduce((s, x) => s + x.followers, 0);
   const max = Math.max(1, rows[0].r);
   return (
     <section className="mt-16 grid gap-8 border-t border-white/10 pt-12 lg:grid-cols-[1fr_1.2fr]">
@@ -156,13 +161,14 @@ function Engagement({ ctx, channels }: { ctx: Ctx; channels: ChannelStats[] }) {
         <p className="mt-4 max-w-md text-sm leading-relaxed text-white/60">{ctx.t.erText}</p>
       </div>
       <div className="flex flex-col gap-2.5">
-        {rows.map(({ c, r }) => (
-          <div key={c.key} className="grid grid-cols-[9rem_1fr_3.5rem] items-center gap-3 text-sm sm:grid-cols-[12rem_1fr_4rem]">
+        {rows.map(({ c, r, perPost }) => (
+          <div key={c.key} className="grid grid-cols-[8rem_1fr_3rem_4.5rem] items-center gap-3 text-sm sm:grid-cols-[12rem_1fr_3.5rem_7rem]">
             <span className="truncate"><span style={{ color: PLATFORM[c.platform].color }}>●</span> {c.title}</span>
             <span className="h-2 overflow-hidden rounded-full bg-white/5">
               <span className="block h-full rounded-full" style={{ width: `${Math.max(3, (r / max) * 100)}%`, background: PLATFORM[c.platform].color }} />
             </span>
             <span className="text-right font-bold tabular-nums">{pct(ctx, r)}</span>
+            <span className="text-right text-xs tabular-nums text-white/45">{short(ctx, Math.round(perPost))} {ctx.t.perPost}</span>
           </div>
         ))}
         <p className="mt-2 text-xs leading-relaxed text-white/35">{ctx.t.erNote}</p>

@@ -43,6 +43,7 @@ type Dict = {
   erAvg: string;
   erText: string;
   erNote: string;
+  perPost: string;
   howKicker: string;
   howTitle: string;
   howIntro: string;
@@ -85,8 +86,9 @@ export const T: Record<Lang, Dict> = {
     erKicker: "Вовлечённость",
     erTitle: "Наши посты смотрят, а не пролистывают",
     erAvg: "средний охват одного поста от числа подписчиков",
-    erText: "Для сравнения: у многих каналов один пост видят всего несколько процентов подписчиков. Чем выше охват поста, тем больше людей увидят вашу рекламу.",
+    erText: "Считаем только каналы от 1 000 подписчиков, чтобы маленькие каналы с вирусными роликами не завышали цифру. Справа: охват одного поста и сколько в среднем просмотров он набирает.",
     erNote: "Охват поста = средние просмотры одного поста или видео за 30 дней, делённые на число подписчиков. Если он больше 100%, пост смотрят и неподписанные люди: из рекомендаций, поиска и репостов.",
+    perPost: "просм./пост",
     howKicker: "Как мы делаем рекламу",
     howTitle: "Подробный обзор вашего продукта, а не строчка в конце видео",
     howIntro: "Мы сами разбираемся в продукте и снимаем понятный туториал: что это, зачем нужно и как начать пользоваться. Зритель смотрит, повторяет за нами и сразу переходит по вашей ссылке.",
@@ -139,8 +141,9 @@ export const T: Record<Lang, Dict> = {
     erKicker: "Jalb qilish",
     erTitle: "Postlarimizni varaqlab o‘tmaydi, ko‘rishadi",
     erAvg: "bitta postning o‘rtacha qamrovi, obunachilarga nisbatan",
-    erText: "Taqqoslash uchun: ko‘p kanallarda bitta postni obunachilarning bir necha foizigina ko‘radi. Post qamrovi qancha yuqori bo‘lsa, reklamangizni shuncha ko‘p odam ko‘radi.",
+    erText: "Faqat 1 000 dan ortiq obunachisi bor kanallarni hisoblaymiz, shunda virusli rolikli kichik kanallar raqamni oshirib yubormaydi. O‘ngda: bitta post qamrovi va u o‘rtacha qancha ko‘rish yig‘ishi.",
     erNote: "Post qamrovi = 30 kun ichidagi bitta post yoki videoning o‘rtacha ko‘rishlari, obunachilar soniga bo‘lingan. 100% dan oshsa, postni obuna bo‘lmaganlar ham ko‘radi: tavsiyalar, qidiruv va repostlardan.",
+    perPost: "ko‘rish/post",
     howKicker: "Reklamani qanday qilamiz",
     howTitle: "Video oxiridagi bir qator emas, mahsulotingizning batafsil sharhi",
     howIntro: "Mahsulotni o‘zimiz o‘rganib chiqamiz va tushunarli tutorial suratga olamiz: bu nima, nima uchun kerak va qanday boshlash kerak. Tomoshabin ko‘radi, biz bilan birga takrorlaydi va darhol havolangizga o‘tadi.",
@@ -193,8 +196,9 @@ export const T: Record<Lang, Dict> = {
     erKicker: "Engagement",
     erTitle: "People watch our posts instead of scrolling past",
     erAvg: "average reach of one post as a share of followers",
-    erText: "For comparison, on many channels a post reaches only a few percent of followers. The higher the reach per post, the more people see your ad.",
+    erText: "We only count channels with 1,000+ followers, so small channels with a viral video don’t inflate the number. On the right: reach per post and average views per post.",
     erNote: "Reach per post = average views of one post or video over 30 days divided by followers. Above 100% means non-followers watch too, from recommendations, search and reposts.",
+    perPost: "views/post",
     howKicker: "How we make your ad",
     howTitle: "A detailed walkthrough of your product, not a line at the end of a video",
     howIntro: "We learn the product ourselves and film a clear tutorial: what it is, why it matters and how to get started. Viewers follow along and go straight to your link.",
