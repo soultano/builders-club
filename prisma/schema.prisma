@@ -1515,3 +1515,17 @@ model SocialSnapshot {
   @@unique([channel, day])
   @@map("social_snapshots")
 }
+
+// ═════════════════════════════ LEADS BOT: AI sales manager chat history ═════════════════════════════
+
+/// One message of a private chat between a client and the AI sales manager in @Claudebrouz_bot.
+model BotMessage {
+  id        String   @id @default(cuid())
+  chatId    BigInt   @map("chat_id")
+  role      String // user | assistant | event
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([chatId, createdAt])
+  @@map("bot_messages")
+}
