@@ -130,36 +130,76 @@ function Bundle({ ctx, retail }: { ctx: Ctx; retail: number }) {
   );
 }
 
-function Topics({ t }: { t: Ctx["t"] }) {
+/** Average views of one post as a share of followers (no likes/comments data yet). */
+const reachRate = (c: ChannelStats) => {
+  const views = c.gained30d ?? c.views30d;
+  if (!c.updatedAt || !views || !c.posts30d || !c.followers) return null;
+  return views / c.posts30d / c.followers;
+};
+const pct = (ctx: Ctx, r: number) => `${ctx.nf.format(Math.round(r * 100))}%`;
+
+function Engagement({ ctx, channels }: { ctx: Ctx; channels: ChannelStats[] }) {
+  const rows = channels
+    .map((c) => ({ c, r: reachRate(c) }))
+    .filter((x): x is { c: ChannelStats; r: number } => x.r != null)
+    .sort((a, b) => b.r - a.r);
+  if (!rows.length) return null;
+  const avg = rows.reduce((s, x) => s + x.r, 0) / rows.length;
+  const max = Math.max(1, rows[0].r);
   return (
-    <section className="mt-16 border-t border-white/10 pt-12">
-      <div className="text-xs font-semibold uppercase tracking-[0.2em] text-white/40">{t.topicsKicker}</div>
-      <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{t.topicsTitle}</h2>
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        {t.topics.map((x, i) => (
-          <div key={x.title} className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="text-sm font-bold tabular-nums text-[#f5cf6a]">0{i + 1}</div>
-            <h3 className="mt-2 text-lg font-bold">{x.title}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-white/60">{x.text}</p>
+    <section className="mt-16 grid gap-8 border-t border-white/10 pt-12 lg:grid-cols-[1fr_1.2fr]">
+      <div>
+        <div className="text-xs font-semibold uppercase tracking-[0.2em] text-[#f5cf6a]/80">{ctx.t.erKicker}</div>
+        <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{ctx.t.erTitle}</h2>
+        <div className="mt-6 text-6xl font-extrabold tabular-nums tracking-tight text-[#f5cf6a] sm:text-7xl">{pct(ctx, avg)}</div>
+        <div className="mt-1 text-sm text-white/50">{ctx.t.erAvg}</div>
+        <p className="mt-4 max-w-md text-sm leading-relaxed text-white/60">{ctx.t.erText}</p>
+      </div>
+      <div className="flex flex-col gap-2.5">
+        {rows.map(({ c, r }) => (
+          <div key={c.key} className="grid grid-cols-[9rem_1fr_3.5rem] items-center gap-3 text-sm sm:grid-cols-[12rem_1fr_4rem]">
+            <span className="truncate"><span style={{ color: PLATFORM[c.platform].color }}>●</span> {c.title}</span>
+            <span className="h-2 overflow-hidden rounded-full bg-white/5">
+              <span className="block h-full rounded-full" style={{ width: `${Math.max(3, (r / max) * 100)}%`, background: PLATFORM[c.platform].color }} />
+            </span>
+            <span className="text-right font-bold tabular-nums">{pct(ctx, r)}</span>
           </div>
         ))}
+        <p className="mt-2 text-xs leading-relaxed text-white/35">{ctx.t.erNote}</p>
       </div>
     </section>
   );
 }
 
-function About({ t }: { t: Ctx["t"] }) {
+function HowWeWork({ t }: { t: Ctx["t"] }) {
   return (
-    <section className="mt-12 grid gap-6 rounded-2xl border border-white/10 bg-white/[0.03] p-6 sm:grid-cols-[1fr_auto] sm:items-end sm:p-8">
-      <div>
-        <div className="text-xs font-semibold uppercase tracking-[0.2em] text-white/40">{t.aboutKicker}</div>
-        <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{t.aboutTitle}</h2>
-        {t.aboutText.map((p) => <p key={p} className="mt-3 max-w-2xl text-sm leading-relaxed text-white/65 sm:text-base">{p}</p>)}
+    <section className="mt-16 border-t border-white/10 pt-12">
+      <div className="text-xs font-semibold uppercase tracking-[0.2em] text-[#f5cf6a]/80">{t.howKicker}</div>
+      <h2 className="mt-2 max-w-3xl text-2xl font-extrabold tracking-tight sm:text-4xl">{t.howTitle}</h2>
+      <p className="mt-4 max-w-2xl text-white/60">{t.howIntro}</p>
+      <ol className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {t.steps.map((x, i) => (
+          <li key={x.title} className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
+            <div className="flex items-center gap-3">
+              <span className="grid size-8 place-items-center rounded-full bg-[#f5cf6a] text-sm font-extrabold text-black">{i + 1}</span>
+              <h3 className="text-lg font-bold">{x.title}</h3>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-white/60">{x.text}</p>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-8 grid gap-6 rounded-2xl border border-white/10 bg-white/[0.03] p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div>
+          <h3 className="text-xl font-extrabold">{t.getTitle}</h3>
+          <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
+            {t.get.map((g) => (
+              <li key={g} className="flex gap-2.5 text-sm leading-relaxed text-white/70"><span className="text-[#f5cf6a]">✓</span>{g}</li>
+            ))}
+          </ul>
+        </div>
+        <a href={orderUrl("ad_howto")} target="_blank" rel="noreferrer"
+          className="justify-self-start rounded-full bg-[#f5cf6a] px-6 py-3 font-bold text-black transition hover:bg-[#ffe08a]">{t.howCta}</a>
       </div>
-      <a href={`https://t.me/${SITE.telegram}`} target="_blank" rel="noreferrer"
-        className="justify-self-start rounded-full border border-white/20 px-6 py-3 font-bold transition hover:border-white/50 hover:bg-white/5 sm:justify-self-end">
-        {t.aboutWrite} · @{SITE.telegram}
-      </a>
     </section>
   );
 }
@@ -216,8 +256,8 @@ export default async function Dashboard({ params }: { params: Promise<{ lang?: s
       </section>
       <Bundle ctx={ctx} retail={retail} />
       <p className="mt-4 text-xs text-white/35">{t.rateNote(ctx.nf.format(fx.rate), fx.date ?? "—")}</p>
-      <Topics t={t} />
-      <About t={t} />
+      <Engagement ctx={ctx} channels={channels} />
+      <HowWeWork t={t} />
     </main>
   );
 }

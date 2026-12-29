@@ -38,13 +38,18 @@ type Dict = {
   bundleSave: (usd: string) => string;
   bundleCta: string;
   rateNote: (rate: string, date: string) => string;
-  topicsKicker: string;
-  topicsTitle: string;
-  topics: { title: string; text: string }[];
-  aboutKicker: string;
-  aboutTitle: string;
-  aboutText: string[];
-  aboutWrite: string;
+  erKicker: string;
+  erTitle: string;
+  erAvg: string;
+  erText: string;
+  erNote: string;
+  howKicker: string;
+  howTitle: string;
+  howIntro: string;
+  steps: { title: string; text: string }[];
+  getTitle: string;
+  get: string[];
+  howCta: string;
 };
 
 export const T: Record<Lang, Dict> = {
@@ -77,20 +82,30 @@ export const T: Record<Lang, Dict> = {
     bundleSave: (usd) => `экономия ${usd}`,
     bundleCta: "Заказать пакет",
     rateNote: (r, d) => `Цена рекламы считается от охвата одного поста и числа подписчиков по рыночным ставкам Узбекистана и обновляется вместе с цифрами. Цены в сумах по курсу ЦБ Узбекистана: 1 $ = ${r} сум (${d}).`,
-    topicsKicker: "О чём каналы",
-    topicsTitle: "Технологии, Web3 и немного крипты",
-    topics: [
-      { title: "Технологии", text: "Нейросети, гаджеты и приложения. Что вышло, как этим пользоваться и как ИИ помогает в работе." },
-      { title: "Web3", text: "Блокчейн, Telegram-проекты и TON, NFT и токены: как это устроено и что в этом интересного." },
-      { title: "Крипта и финансы", text: "Частично: монеты, рынок и личные деньги. Без обещаний быстрого заработка." },
+    erKicker: "Вовлечённость",
+    erTitle: "Наши посты смотрят, а не пролистывают",
+    erAvg: "средний охват одного поста от числа подписчиков",
+    erText: "Для сравнения: у многих каналов один пост видят всего несколько процентов подписчиков. Чем выше охват поста, тем больше людей увидят вашу рекламу.",
+    erNote: "Охват поста = средние просмотры одного поста или видео за 30 дней, делённые на число подписчиков. Если он больше 100%, пост смотрят и неподписанные люди: из рекомендаций, поиска и репостов.",
+    howKicker: "Как мы делаем рекламу",
+    howTitle: "Подробный обзор вашего продукта, а не строчка в конце видео",
+    howIntro: "Мы сами разбираемся в продукте и снимаем понятный туториал: что это, зачем нужно и как начать пользоваться. Зритель смотрит, повторяет за нами и сразу переходит по вашей ссылке.",
+    steps: [
+      { title: "Бриф", text: "Вы рассказываете о продукте, целевой аудитории и цели: установки, регистрации, продажи или подписчики." },
+      { title: "Пробуем сами", text: "Регистрируемся, покупаем, проходим путь клиента. Находим, чем продукт реально полезен, чтобы говорить честно и по делу." },
+      { title: "Сценарий", text: "Пишем сценарий под каждую площадку: длинное видео на YouTube, Reels, пост в Telegram и Threads. Присылаем вам на согласование." },
+      { title: "Съёмка туториала", text: "Показываем продукт на экране шаг за шагом: от регистрации до первого результата. Голос, субтитры, монтаж на нас." },
+      { title: "Публикация", text: "Выходим во всех выбранных каналах с вашей ссылкой или промокодом, закрепляем пост и отвечаем на вопросы в комментариях." },
+      { title: "Отчёт", text: "Через 7 дней присылаем скриншоты статистики: просмотры, охват, переходы по ссылке." },
     ],
-    aboutKicker: "Обо мне",
-    aboutTitle: "Привет, я Soul",
-    aboutText: [
-      "Веду каналы soulweb, soul life и uzsoul. Рассказываю про технологии, Web3 и крипту так, чтобы было понятно без подготовки.",
-      "Вместе с Kebl делаю Builders Club. С помощью ИИ мы собираем игры и ботов для Telegram, например Shirin Bozor, Warhummer и нарды @Narrdibot.",
+    getTitle: "Что вы получаете",
+    get: [
+      "Видео-туториал о вашем продукте, которое продолжает набирать просмотры месяцами",
+      "Ссылку или промокод, по которым видно, сколько клиентов пришло",
+      "Согласование сценария до съёмки",
+      "Права на ролик: его можно запустить в таргет или выложить у себя",
     ],
-    aboutWrite: "Написать мне",
+    howCta: "Обсудить интеграцию",
   },
   uz: {
     htmlLang: "uz",
@@ -121,20 +136,30 @@ export const T: Record<Lang, Dict> = {
     bundleSave: (usd) => `${usd} tejaysiz`,
     bundleCta: "Paketga buyurtma",
     rateNote: (r, d) => `Reklama narxi bitta post qamrovi va obunachilar soniga qarab O‘zbekiston bozor stavkalari bo‘yicha hisoblanadi va raqamlar bilan birga yangilanadi. So‘mdagi narxlar O‘zbekiston Markaziy banki kursi bo‘yicha: 1 $ = ${r} so‘m (${d}).`,
-    topicsKicker: "Kanallar nima haqida",
-    topicsTitle: "Texnologiyalar, Web3 va biroz kripto",
-    topics: [
-      { title: "Texnologiyalar", text: "Neyrotarmoqlar, gadjetlar va ilovalar. Nima chiqdi, undan qanday foydalanish va sun’iy intellekt ishda qanday yordam beradi." },
-      { title: "Web3", text: "Blokcheyn, Telegram loyihalari va TON, NFT va tokenlar: bular qanday ishlaydi va nimasi qiziq." },
-      { title: "Kripto va moliya", text: "Qisman: tangalar, bozor va shaxsiy pul. Tez boyib ketish va’dalarisiz." },
+    erKicker: "Jalb qilish",
+    erTitle: "Postlarimizni varaqlab o‘tmaydi, ko‘rishadi",
+    erAvg: "bitta postning o‘rtacha qamrovi, obunachilarga nisbatan",
+    erText: "Taqqoslash uchun: ko‘p kanallarda bitta postni obunachilarning bir necha foizigina ko‘radi. Post qamrovi qancha yuqori bo‘lsa, reklamangizni shuncha ko‘p odam ko‘radi.",
+    erNote: "Post qamrovi = 30 kun ichidagi bitta post yoki videoning o‘rtacha ko‘rishlari, obunachilar soniga bo‘lingan. 100% dan oshsa, postni obuna bo‘lmaganlar ham ko‘radi: tavsiyalar, qidiruv va repostlardan.",
+    howKicker: "Reklamani qanday qilamiz",
+    howTitle: "Video oxiridagi bir qator emas, mahsulotingizning batafsil sharhi",
+    howIntro: "Mahsulotni o‘zimiz o‘rganib chiqamiz va tushunarli tutorial suratga olamiz: bu nima, nima uchun kerak va qanday boshlash kerak. Tomoshabin ko‘radi, biz bilan birga takrorlaydi va darhol havolangizga o‘tadi.",
+    steps: [
+      { title: "Brif", text: "Mahsulot, maqsadli auditoriya va maqsad haqida aytasiz: o‘rnatishlar, ro‘yxatdan o‘tishlar, sotuvlar yoki obunachilar." },
+      { title: "O‘zimiz sinaymiz", text: "Ro‘yxatdan o‘tamiz, sotib olamiz, mijoz yo‘lini bosib o‘tamiz. Halol va aniq gapirish uchun mahsulotning haqiqiy foydasini topamiz." },
+      { title: "Ssenariy", text: "Har bir platforma uchun ssenariy yozamiz: YouTube uchun uzun video, Reels, Telegram va Threads posti. Tasdiqlash uchun sizga yuboramiz." },
+      { title: "Tutorial suratga olish", text: "Mahsulotni ekranda qadamma-qadam ko‘rsatamiz: ro‘yxatdan o‘tishdan birinchi natijagacha. Ovoz, subtitr va montaj bizdan." },
+      { title: "Joylash", text: "Tanlangan barcha kanallarda havola yoki promokodingiz bilan chiqamiz, postni qadab qo‘yamiz va izohlardagi savollarga javob beramiz." },
+      { title: "Hisobot", text: "7 kundan keyin statistika skrinshotlarini yuboramiz: ko‘rishlar, qamrov, havola bo‘yicha o‘tishlar." },
     ],
-    aboutKicker: "Men haqimda",
-    aboutTitle: "Salom, men Soul",
-    aboutText: [
-      "soulweb, soul life va uzsoul kanallarini yuritaman. Texnologiyalar, Web3 va kripto haqida tayyorgarliksiz ham tushunarli qilib gapiraman.",
-      "Kebl bilan birga Builders Club’ni qilyapmiz. Sun’iy intellekt yordamida Telegram uchun o‘yinlar va botlar yasaymiz, masalan Shirin Bozor, Warhummer va @Narrdibot nardasi.",
+    getTitle: "Siz nimaga ega bo‘lasiz",
+    get: [
+      "Mahsulotingiz haqida oylab ko‘rishlar yig‘ishda davom etadigan video-tutorial",
+      "Qancha mijoz kelganini ko‘rsatadigan havola yoki promokod",
+      "Suratga olishdan oldin ssenariyni kelishish",
+      "Rolikka huquq: uni targetga qo‘yish yoki o‘zingizda joylash mumkin",
     ],
-    aboutWrite: "Menga yozish",
+    howCta: "Integratsiyani muhokama qilish",
   },
   en: {
     htmlLang: "en",
@@ -165,19 +190,29 @@ export const T: Record<Lang, Dict> = {
     bundleSave: (usd) => `you save ${usd}`,
     bundleCta: "Order the bundle",
     rateNote: (r, d) => `Ad prices follow reach per post and follower count at Uzbekistan market rates, and update with the numbers. UZS prices use the Central Bank of Uzbekistan rate: $1 = ${r} UZS (${d}).`,
-    topicsKicker: "What the channels are about",
-    topicsTitle: "Tech, Web3 and a bit of crypto",
-    topics: [
-      { title: "Tech", text: "AI tools, gadgets and apps: what came out, how to use it and how AI helps at work." },
-      { title: "Web3", text: "Blockchain, Telegram projects and TON, NFTs and tokens: how they work and what makes them interesting." },
-      { title: "Crypto and finance", text: "Some of it: coins, the market and personal money. No get-rich-quick promises." },
+    erKicker: "Engagement",
+    erTitle: "People watch our posts instead of scrolling past",
+    erAvg: "average reach of one post as a share of followers",
+    erText: "For comparison, on many channels a post reaches only a few percent of followers. The higher the reach per post, the more people see your ad.",
+    erNote: "Reach per post = average views of one post or video over 30 days divided by followers. Above 100% means non-followers watch too, from recommendations, search and reposts.",
+    howKicker: "How we make your ad",
+    howTitle: "A detailed walkthrough of your product, not a line at the end of a video",
+    howIntro: "We learn the product ourselves and film a clear tutorial: what it is, why it matters and how to get started. Viewers follow along and go straight to your link.",
+    steps: [
+      { title: "Brief", text: "You tell us about the product, the audience and the goal: installs, sign-ups, sales or followers." },
+      { title: "We try it", text: "We sign up, buy and go through the customer journey, and find what is genuinely useful so we can talk about it honestly." },
+      { title: "Script", text: "We write a script for each platform: a long YouTube video, Reels, a Telegram and a Threads post. You approve it before filming." },
+      { title: "Tutorial shoot", text: "We show the product on screen step by step, from sign-up to the first result. Voice, subtitles and editing are on us." },
+      { title: "Publishing", text: "We go live on every chosen channel with your link or promo code, pin the post and answer questions in the comments." },
+      { title: "Report", text: "After 7 days we send screenshots of the stats: views, reach and link clicks." },
     ],
-    aboutKicker: "About me",
-    aboutTitle: "Hi, I’m Soul",
-    aboutText: [
-      "I run soulweb, soul life and uzsoul, where I explain tech, Web3 and crypto so anyone can follow.",
-      "Together with Kebl I run Builders Club. We use AI to build Telegram games and bots such as Shirin Bozor, Warhummer and the @Narrdibot backgammon.",
+    getTitle: "What you get",
+    get: [
+      "A video tutorial about your product that keeps gaining views for months",
+      "A link or promo code that shows how many customers came from us",
+      "Script approval before filming",
+      "Rights to the video: run it as a paid ad or post it on your own channels",
     ],
-    aboutWrite: "Message me",
+    howCta: "Discuss an integration",
   },
 };
