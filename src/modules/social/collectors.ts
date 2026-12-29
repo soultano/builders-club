@@ -78,27 +78,43 @@ export async function readYouTube(handle: string): Promise<Reading> {
     posts++;
     views += m[1] === "No" ? 0 : parseCount(m[1]) || 0;
   }
-  // Shorts carry no date on the list page: open each recent one (newest first) and stop at the first older than 30 days.
-  const shorts = await page(`https://www.youtube.com/@${handle}/shorts?hl=en&gl=US`);
-  const ids = [...new Set([...shorts.matchAll(/"reelWatchEndpoint":\{"videoId":"([\w-]{11})"/g)].map((m) => m[1]))].slice(0, 40);
+  // Shorts carry no date on the list: open each one (newest first) until one is older than 30 days.
+  // The list page holds ~48; further pages come from the same public browse call the site itself makes.
+  let html = await page(`https://www.youtube.com/@${handle}/shorts?hl=en&gl=US`);
+  const clientVersion = /"INNERTUBE_CLIENT_VERSION":"([^"]+)"/.exec(html)?.[1] ?? "2.20261201.00.00";
   const cutoff = Date.now() - 30 * 86_400_000;
-  for (let i = 0; i < ids.length; i += 8) {
-    const batch = await Promise.all(
-      ids.slice(i, i + 8).map(async (id) => {
-        const html = await page(`https://www.youtube.com/shorts/${id}?hl=en`).catch(() => "");
-        const date = /"publishDate":"([^"]+)"/.exec(html)?.[1];
-        const count = /"viewCount":"(\d+)"/.exec(html)?.[1];
-        return date ? { at: Date.parse(date), views: Number(count ?? 0) } : null;
-      }),
-    );
-    let older = false;
-    for (const b of batch) {
-      if (!b) continue;
-      if (b.at < cutoff) { older = true; continue; }
-      posts++;
-      views += b.views;
+  const seen = new Set<string>();
+  let older = false;
+  while (!older && seen.size < 300) {
+    const ids = [...new Set([...html.matchAll(/"reelWatchEndpoint":\{"videoId":"([\w-]{11})"/g)].map((m) => m[1]))].filter((id) => !seen.has(id));
+    for (let i = 0; i < ids.length && !older; i += 8) {
+      const batch = await Promise.all(
+        ids.slice(i, i + 8).map(async (id) => {
+          seen.add(id);
+          const watch = await page(`https://www.youtube.com/shorts/${id}?hl=en`).catch(() => "");
+          const date = /"publishDate":"([^"]+)"/.exec(watch)?.[1];
+          const count = /"viewCount":"(\d+)"/.exec(watch)?.[1];
+          return date ? { at: Date.parse(date), views: Number(count ?? 0) } : null;
+        }),
+      );
+      for (const b of batch) {
+        if (!b) continue;
+        if (b.at < cutoff) { older = true; continue; }
+        posts++;
+        views += b.views;
+      }
     }
-    if (older) break;
+    const token = /"continuationCommand":\{"token":"([^"]+)"/.exec(html)?.[1];
+    if (older || !token || !ids.length) break;
+    const res = await fetch("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false", {
+      method: "POST",
+      headers: { "content-type": "application/json", "user-agent": UA },
+      body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion, hl: "en", gl: "US" } }, continuation: token }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    }).catch(() => null);
+    if (!res?.ok) break;
+    html = await res.text();
   }
 
   return {
