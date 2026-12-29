@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { getDashboard, type ChannelStats } from "@/modules/social/service";
 import { usdToUzs } from "@/modules/social/usd-rate";
-import { BUNDLE_RETAIL_USD, BUNDLE_USD, CHANNELS, PUBLIC_PLATFORMS, type Platform } from "@/content/channels";
+import { CHANNELS, PUBLIC_PLATFORMS, type Platform } from "@/content/channels";
+import { adPriceUsd, bundleUsd } from "@/modules/social/pricing";
 import { LANGS, T, langPath, parseLang, type Lang } from "@/content/dashboard-i18n";
 import { SITE } from "@/content/site";
 
@@ -45,19 +46,19 @@ function Spark({ points, color }: { points: number[]; color: string }) {
   );
 }
 
-function Price({ ctx, c }: { ctx: Ctx; c: ChannelStats }) {
+function Price({ ctx, c, price }: { ctx: Ctx; c: ChannelStats; price: number }) {
   return (
     <a href={orderUrl(`ad_${c.key.replace(":", "_")}`)} target="_blank" rel="noreferrer" title={ctx.t.adPrice}
       className="group flex items-center justify-end gap-2 rounded-lg px-2 py-1 text-right transition hover:bg-[#f5cf6a]/10">
       <span>
-        <span className="block font-extrabold tabular-nums leading-tight text-[#f5cf6a]">{uzs(ctx, c.priceUsd)}</span>
-        <span className="block text-[11px] tabular-nums text-white/45">({usd(ctx, c.priceUsd)}) · {ctx.t.order} →</span>
+        <span className="block font-extrabold tabular-nums leading-tight text-[#f5cf6a]">{uzs(ctx, price)}</span>
+        <span className="block text-[11px] tabular-nums text-white/45">({usd(ctx, price)}) · {ctx.t.order} →</span>
       </span>
     </a>
   );
 }
 
-function Row({ ctx, c }: { ctx: Ctx; c: ChannelStats }) {
+function Row({ ctx, c, price }: { ctx: Ctx; c: ChannelStats; price: number }) {
   const p = PLATFORM[c.platform];
   const live = c.updatedAt != null;
   const monthly = c.gained30d ?? c.views30d;
@@ -99,13 +100,14 @@ function Row({ ctx, c }: { ctx: Ctx; c: ChannelStats }) {
           <div className="lg:hidden" />
         </>
       )}
-      <Price ctx={ctx} c={c} />
+      <Price ctx={ctx} c={c} price={price} />
     </div>
   );
 }
 
-function Bundle({ ctx }: { ctx: Ctx }) {
-  const save = BUNDLE_RETAIL_USD - BUNDLE_USD;
+function Bundle({ ctx, retail }: { ctx: Ctx; retail: number }) {
+  const bundle = bundleUsd(retail);
+  const save = retail - bundle;
   return (
     <section className="mt-10 grid gap-6 rounded-2xl border border-[#f5cf6a]/30 bg-[#f5cf6a]/[0.06] p-6 sm:grid-cols-[1fr_auto] sm:items-center sm:p-8">
       <div>
@@ -115,11 +117,11 @@ function Bundle({ ctx }: { ctx: Ctx }) {
       </div>
       <div className="flex flex-col items-start gap-3 sm:items-end">
         <div className="text-sm text-white/45">
-          {ctx.t.bundleRetail}: <s className="tabular-nums">{uzs(ctx, BUNDLE_RETAIL_USD)} ({usd(ctx, BUNDLE_RETAIL_USD)})</s>
+          {ctx.t.bundleRetail}: <s className="tabular-nums">{uzs(ctx, retail)} ({usd(ctx, retail)})</s>
         </div>
         <div className="text-right">
-          <div className="text-4xl font-extrabold tabular-nums tracking-tight text-[#f5cf6a] sm:text-5xl">{uzs(ctx, BUNDLE_USD)}</div>
-          <div className="mt-1 text-sm tabular-nums text-white/60">({usd(ctx, BUNDLE_USD)}) · {ctx.t.bundleSave(usd(ctx, save))}</div>
+          <div className="text-4xl font-extrabold tabular-nums tracking-tight text-[#f5cf6a] sm:text-5xl">{uzs(ctx, bundle)}</div>
+          <div className="mt-1 text-sm tabular-nums text-white/60">({usd(ctx, bundle)}) · {ctx.t.bundleSave(usd(ctx, save))}</div>
         </div>
         <a href={orderUrl("ad_bundle")} target="_blank" rel="noreferrer"
           className="rounded-full bg-[#f5cf6a] px-6 py-3 font-bold text-black transition hover:bg-[#ffe08a]">{ctx.t.bundleCta}</a>
@@ -145,6 +147,8 @@ export default async function Dashboard({ params }: { params: Promise<{ lang?: s
   const t = T[lang];
   const [channels, fx] = await Promise.all([getDashboard(), usdToUzs()]);
   const ctx: Ctx = { t, lang, rate: fx.rate, nf: new Intl.NumberFormat(t.locale === "en-US" ? "en-US" : "ru-RU") };
+  const prices = new Map(channels.map((c) => [c.key, adPriceUsd(c, c.priceUsd)]));
+  const retail = [...prices.values()].reduce((s, v) => s + v, 0);
   const counted = channels.filter((c) => c.updatedAt);
   const totalViews = counted.reduce((s, c) => s + (c.gained30d ?? c.views30d ?? 0), 0);
   const totalFollowers = counted.reduce((s, c) => s + (c.followers ?? 0), 0);
@@ -174,9 +178,9 @@ export default async function Dashboard({ params }: { params: Promise<{ lang?: s
         </p>
       </header>
       <section className="mt-8 flex flex-col gap-2">
-        {channels.map((c) => <Row key={c.key} ctx={ctx} c={c} />)}
+        {channels.map((c) => <Row key={c.key} ctx={ctx} c={c} price={prices.get(c.key)!} />)}
       </section>
-      <Bundle ctx={ctx} />
+      <Bundle ctx={ctx} retail={retail} />
       <p className="mt-4 text-xs text-white/35">{t.rateNote(ctx.nf.format(fx.rate), fx.date ?? "—")}</p>
     </main>
   );

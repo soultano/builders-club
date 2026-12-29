@@ -69,7 +69,7 @@ export const T: Record<Lang, Dict> = {
     bundleRetail: "по отдельности",
     bundleSave: (usd) => `экономия ${usd}`,
     bundleCta: "Заказать пакет",
-    rateNote: (r, d) => `Цены в сумах по курсу ЦБ Узбекистана: 1 $ = ${r} сум (${d}).`,
+    rateNote: (r, d) => `Цена рекламы считается от охвата одного поста и числа подписчиков по рыночным ставкам Узбекистана и обновляется вместе с цифрами. Цены в сумах по курсу ЦБ Узбекистана: 1 $ = ${r} сум (${d}).`,
   },
   uz: {
     htmlLang: "uz",
@@ -99,7 +99,7 @@ export const T: Record<Lang, Dict> = {
     bundleRetail: "alohida olsangiz",
     bundleSave: (usd) => `${usd} tejaysiz`,
     bundleCta: "Paketga buyurtma",
-    rateNote: (r, d) => `So‘mdagi narxlar O‘zbekiston Markaziy banki kursi bo‘yicha: 1 $ = ${r} so‘m (${d}).`,
+    rateNote: (r, d) => `Reklama narxi bitta post qamrovi va obunachilar soniga qarab O‘zbekiston bozor stavkalari bo‘yicha hisoblanadi va raqamlar bilan birga yangilanadi. So‘mdagi narxlar O‘zbekiston Markaziy banki kursi bo‘yicha: 1 $ = ${r} so‘m (${d}).`,
   },
   en: {
     htmlLang: "en",
@@ -129,6 +129,6 @@ export const T: Record<Lang, Dict> = {
     bundleRetail: "bought separately",
     bundleSave: (usd) => `you save ${usd}`,
     bundleCta: "Order the bundle",
-    rateNote: (r, d) => `UZS prices use the Central Bank of Uzbekistan rate: $1 = ${r} UZS (${d}).`,
+    rateNote: (r, d) => `Ad prices follow reach per post and follower count at Uzbekistan market rates, and update with the numbers. UZS prices use the Central Bank of Uzbekistan rate: $1 = ${r} UZS (${d}).`,
   },
 };
