@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { AdminPageTitle } from "@/components/admin/page-title";
-import { Badge, Table, Td } from "@/components/ui/primitives";
+import { Badge, Table, Td, buttonClass } from "@/components/ui/primitives";
 import { requirePageUser } from "@/lib/auth/guard";
 import { db } from "@/lib/database/client";
 import { getProvider } from "@/modules/integrations/registry";
+import { instagramConfigured } from "@/modules/social/instagram";
 
 function freshness(d: Date | null, freqMin: number | null) {
   if (!d) return "never";
@@ -12,8 +13,9 @@ function freshness(d: Date | null, freqMin: number | null) {
   return freqMin && ageMin > freqMin * 2 ? `${label} (stale)` : label;
 }
 
-export default async function IntegrationsPage() {
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ instagram?: string }> }) {
   await requirePageUser("integrations.read");
+  const ig = (await searchParams).instagram;
   const rows = await db.integration.findMany({ orderBy: [{ status: "asc" }, { name: "asc" }], include: { project: { select: { name: true } }, channel: { select: { name: true } } } });
   return (
     <>
@@ -21,6 +23,24 @@ export default async function IntegrationsPage() {
         title="Integrations"
         description="Capability registry. Status reflects reality: NOT_CONNECTED until a connection test succeeds. Money events from integrations become proposals — never ledger rows."
       />
+      <section className="mb-6 flex flex-wrap items-center gap-4 rounded-card border border-line p-4">
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold">Instagram → дашборд claudebro.uz</div>
+          <div className="text-sm text-muted">
+            Официальный вход Instagram (аккаунт «Автор» или «Бизнес»). Пароль не передаётся, токен хранится зашифрованным. Каждый аккаунт подключается отдельно.
+          </div>
+          {ig && (
+            <div className="mt-2 text-sm font-medium">
+              {ig.startsWith("ok_") ? `Подключён @${ig.slice(3)}, цифры уже на дашборде.` : `Не получилось: ${ig}`}
+            </div>
+          )}
+        </div>
+        {instagramConfigured() ? (
+          <a href="/api/admin/instagram/connect" className={buttonClass("primary")}>Подключить Instagram</a>
+        ) : (
+          <span className="text-sm text-muted">Нужны INSTAGRAM_APP_ID и INSTAGRAM_APP_SECRET</span>
+        )}
+      </section>
       <Table head={["Integration", "Type", "Auth", "Implementation", "Capabilities", "Status", "Last success", "Last error", "Linked to"]}>
         {rows.map((i) => {
           const p = getProvider(i.provider);

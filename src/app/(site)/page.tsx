@@ -30,7 +30,7 @@ function Spark({ points, color }: { points: number[]; color: string }) {
 
 function Row({ c }: { c: ChannelStats }) {
   const p = PLATFORM[c.platform];
-  const live = PUBLIC_PLATFORMS.includes(c.platform) && c.updatedAt;
+  const live = c.updatedAt != null;
   const monthly = c.gained30d ?? c.views30d;
   return (
     <a href={c.url} target="_blank" rel="noreferrer" className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 transition hover:border-white/25 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_6rem_6rem]">
@@ -94,7 +94,7 @@ export default async function Dashboard() {
         </div>
         <p className="text-sm text-white/40">
           {updated ? `Обновлено ${new Date(updated).toLocaleString("ru-RU", { timeZone: "Asia/Tashkent", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} (Ташкент). ` : ""}
-          Цифры собираются автоматически раз в день с публичных страниц каналов.
+          Цифры собираются автоматически раз в день: публичные страницы Telegram и YouTube, официальный API Instagram.
         </p>
       </header>
       <section className="mt-8 flex flex-col gap-2">
