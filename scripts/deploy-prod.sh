@@ -9,7 +9,7 @@
 # there. Set DEPLOY_ONLY=site or DEPLOY_ONLY=nardy to deploy just one of them.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TMP="$(mktemp -d /tmp/bc-deploy.XXXXXX)"
+TMP="$(mktemp -d "${DEPLOY_TMP:-${TMPDIR:-/tmp}}/bc-deploy.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 rsync -a \
   --exclude .git --exclude node_modules --exclude .next --exclude src/generated \
