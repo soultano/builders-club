@@ -162,13 +162,13 @@ function Engagement({ ctx, channels }: { ctx: Ctx; channels: ChannelStats[] }) {
       </div>
       <div className="flex flex-col gap-2.5">
         {rows.map(({ c, r, perPost }) => (
-          <div key={c.key} className="grid grid-cols-[8rem_1fr_3rem_4.5rem] items-center gap-3 text-sm sm:grid-cols-[12rem_1fr_3.5rem_7rem]">
+          <div key={c.key} className="grid grid-cols-[6.5rem_1fr_2.5rem_6rem] items-center gap-3 text-sm sm:grid-cols-[12rem_1fr_3.5rem_7rem]">
             <span className="truncate"><span style={{ color: PLATFORM[c.platform].color }}>●</span> {c.title}</span>
             <span className="h-2 overflow-hidden rounded-full bg-white/5">
               <span className="block h-full rounded-full" style={{ width: `${Math.max(3, (r / max) * 100)}%`, background: PLATFORM[c.platform].color }} />
             </span>
             <span className="text-right font-bold tabular-nums">{pct(ctx, r)}</span>
-            <span className="text-right text-xs tabular-nums text-white/45">{short(ctx, Math.round(perPost))} {ctx.t.perPost}</span>
+            <span className="whitespace-nowrap text-right text-xs tabular-nums text-white/45">{short(ctx, Math.round(perPost))} {ctx.t.perPost}</span>
           </div>
         ))}
         <p className="mt-2 text-xs leading-relaxed text-white/35">{ctx.t.erNote}</p>
