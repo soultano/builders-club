@@ -1,9 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { DEFAULT_LOCALE, LOCALES } from "@/lib/i18n/config";
 
 /**
- * 1) Public site: every path is locale-prefixed (/uz, /ru, /en). Bare paths
- *    redirect to the preferred locale (cookie → Accept-Language → uz).
+ * 1) Public site: the channel dashboard at "/". Old /uz|/ru|/en links redirect there.
  * 2) /admin: optimistic check for a session cookie (real authorization happens
  *    server-side in every admin page/action/route — never rely on this alone).
  */
@@ -23,23 +21,14 @@ export function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  const hasLocale = LOCALES.some((l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`));
-  if (hasLocale) return NextResponse.next();
-
-  const url = req.nextUrl.clone();
-  url.pathname = `/${preferredLocale(req)}${pathname === "/" ? "" : pathname}`;
-  return NextResponse.redirect(url);
-}
-
-function preferredLocale(req: NextRequest): string {
-  const cookie = req.cookies.get("bc_locale")?.value;
-  if (cookie && (LOCALES as readonly string[]).includes(cookie)) return cookie;
-  const accept = req.headers.get("accept-language") ?? "";
-  for (const part of accept.split(",")) {
-    const code = part.split(";")[0]?.trim().slice(0, 2).toLowerCase();
-    if (code && (LOCALES as readonly string[]).includes(code)) return code;
+  // The old locale-prefixed site (/uz, /ru, /en/...) is gone: send those links to the dashboard.
+  if (/^\/(uz|ru|en)(\/|$)/.test(pathname)) {
+    const url = req.nextUrl.clone();
+    url.pathname = "/";
+    url.search = "";
+    return NextResponse.redirect(url);
   }
-  return DEFAULT_LOCALE;
+  return NextResponse.next();
 }
 
 /** Paths the public site leaves alone (API, login, the game, files). */

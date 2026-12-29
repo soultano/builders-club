@@ -1496,3 +1496,22 @@ model GameScore {
   @@index([game, board, best])
   @@map("game_scores")
 }
+
+/// One day's numbers for one social channel, collected by /api/cron/social.
+/// `channel` is a key from src/content/channels.ts, e.g. "telegram:soulweb".
+model SocialSnapshot {
+  id         String   @id @default(cuid())
+  channel    String
+  day        DateTime @db.Date
+  followers  Int?
+  /// lifetime views when the platform shows them (YouTube)
+  totalViews BigInt?  @map("total_views")
+  /// views of posts/videos published in the last 30 days
+  views30d   BigInt?  @map("views_30d")
+  posts30d   Int?     @map("posts_30d")
+  error      String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([channel, day])
+  @@map("social_snapshots")
+}
