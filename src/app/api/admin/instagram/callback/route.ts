@@ -29,11 +29,11 @@ export async function GET(req: NextRequest) {
   if (!expected || !safeEqual(expected, state)) return back("bad_state");
   if (!code) return back(encodeURIComponent(req.nextUrl.searchParams.get("error_reason") ?? "denied"));
   try {
-    const username = await connectInstagram(code.replace(/#_$/, ""), new URL("/api/admin/instagram/callback", req.url).toString());
-    await audit(db, { actorId: user.id, action: "integration.instagram.connect", entityType: "integration", entityId: `@${username}` }).catch(() => null);
+    const usernames = await connectInstagram(code.replace(/#_$/, ""), new URL("/api/admin/instagram/callback", req.url).toString());
+    await audit(db, { actorId: user.id, action: "integration.instagram.connect", entityType: "integration", entityId: usernames.map((u) => `@${u}`).join(",") }).catch(() => null);
     await collectSocial().catch(() => null);
     revalidatePath("/");
-    return back(`ok_${encodeURIComponent(username)}`);
+    return back(`ok_${encodeURIComponent(usernames.join(", @"))}`);
   } catch (e) {
     return back(encodeURIComponent((e instanceof Error ? e.message : "error").slice(0, 120)));
   }

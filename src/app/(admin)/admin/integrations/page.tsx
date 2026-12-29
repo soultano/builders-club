@@ -27,7 +27,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
         <div className="min-w-0 flex-1">
           <div className="font-semibold">Instagram → дашборд claudebro.uz</div>
           <div className="text-sm text-muted">
-            Официальный вход Instagram (аккаунт «Автор» или «Бизнес»). Пароль не передаётся, токен хранится зашифрованным. Каждый аккаунт подключается отдельно.
+            Официальный вход Meta (аккаунты «Автор» или «Бизнес»). Пароль не передаётся, токен хранится зашифрованным. На экране Meta отметьте все аккаунты, которые нужны на дашборде.
           </div>
           {ig && (
             <div className="mt-2 text-sm font-medium">
@@ -38,7 +38,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
         {instagramConfigured() ? (
           <a href="/api/admin/instagram/connect" className={buttonClass("primary")}>Подключить Instagram</a>
         ) : (
-          <span className="text-sm text-muted">Нужны INSTAGRAM_APP_ID и INSTAGRAM_APP_SECRET</span>
+          <span className="text-sm text-muted">Нужны META_APP_ID, META_APP_SECRET и META_IG_CONFIG_ID</span>
         )}
       </section>
       <Table head={["Integration", "Type", "Auth", "Implementation", "Capabilities", "Status", "Last success", "Last error", "Linked to"]}>
