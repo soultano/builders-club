@@ -160,3 +160,23 @@ body {
   --bc-fg: #e8e6e1;
   --bc-font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
 }
+
+/* Games tab: revenue bar fills from 0 on load, then a light sheen runs over it. */
+@keyframes bc-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes bc-sheen {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+.goal-fill {
+  transform-origin: left center;
+  animation: bc-fill 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+.goal-sheen {
+  animation: bc-sheen 2.8s ease-in-out 2s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .goal-fill, .goal-sheen { animation: none; }
+}

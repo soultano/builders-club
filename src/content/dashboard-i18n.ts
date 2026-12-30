@@ -2,12 +2,22 @@
 export const LANGS = ["ru", "uz", "en"] as const;
 export type Lang = (typeof LANGS)[number];
 
-export function parseLang(seg: string[] | undefined): Lang | null {
-  if (!seg || seg.length === 0) return "ru";
-  if (seg.length === 1 && (seg[0] === "uz" || seg[0] === "en")) return seg[0];
+export type SitePage = "ads" | "games";
+
+/** "/" "/uz" "/en" (ads) and "/games" "/uz/games" "/en/games". */
+export function parseRoute(seg: string[] | undefined): { lang: Lang; page: SitePage } | null {
+  const s = [...(seg ?? [])];
+  const page: SitePage = s.at(-1) === "games" ? (s.pop(), "games") : "ads";
+  if (s.length === 0) return { lang: "ru", page };
+  if (s.length === 1 && (s[0] === "uz" || s[0] === "en")) return { lang: s[0], page };
   return null;
 }
-export const langPath = (l: Lang) => (l === "ru" ? "/" : `/${l}`);
+export function parseLang(seg: string[] | undefined): Lang | null {
+  return parseRoute(seg)?.lang ?? null;
+}
+export const langPath = (l: Lang, page: SitePage = "ads") =>
+  page === "games" ? (l === "ru" ? "/games" : `/${l}/games`) : l === "ru" ? "/" : `/${l}`;
+export const SITE_PARAMS = [[], ["uz"], ["en"], ["games"], ["uz", "games"], ["en", "games"]].map((lang) => ({ lang }));
 
 type Dict = {
   htmlLang: string;

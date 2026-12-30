@@ -3,13 +3,17 @@ import { getDashboard, type ChannelStats } from "@/modules/social/service";
 import { usdToUzs } from "@/modules/social/usd-rate";
 import { CHANNELS, PUBLIC_PLATFORMS, type Platform } from "@/content/channels";
 import { adPriceUsd, bundleUsd } from "@/modules/social/pricing";
-import { LANGS, T, langPath, parseLang, type Lang } from "@/content/dashboard-i18n";
+import { SITE_PARAMS, T, parseRoute, type Lang } from "@/content/dashboard-i18n";
+import { GAME_CASES, GAMES_GOAL_SLUG, GAMES_GOAL_USD, GT } from "@/content/games";
+import { SiteTop } from "@/components/site/nav";
+import { GamesPage } from "@/components/site/games";
+import { getPublicGoals } from "@/modules/analytics/public";
 import { SITE } from "@/content/site";
 
 export const revalidate = 3600;
 export const dynamicParams = false;
 export function generateStaticParams() {
-  return [{ lang: [] }, { lang: ["uz"] }, { lang: ["en"] }];
+  return SITE_PARAMS;
 }
 
 const PLATFORM: Record<Platform, { name: string; color: string }> = {
@@ -266,21 +270,36 @@ function NewYear({ ctx }: { ctx: Ctx }) {
   );
 }
 
-function LangSwitch({ lang }: { lang: Lang }) {
+/** Revenue bar: the public goal's progress (aggregate only), in USD. */
+async function gamesGoal() {
+  const g = (await getPublicGoals().catch(() => [])).find((x) => x.slug === GAMES_GOAL_SLUG);
+  return g && g.currency === "USD" ? { earned: g.current, target: g.target } : { earned: 0, target: GAMES_GOAL_USD };
+}
+
+const GAME_COUNT = GAME_CASES.length;
+
+async function Games({ lang }: { lang: Lang }) {
+  const t = T[lang], g = GT[lang];
+  const [fx, goal] = await Promise.all([usdToUzs(), gamesGoal()]);
+  const nf = new Intl.NumberFormat(t.locale === "en-US" ? "en-US" : "ru-RU");
   return (
-    <nav className="flex gap-1 text-xs font-semibold uppercase">
-      {LANGS.map((l) => (
-        <a key={l} href={langPath(l)} hrefLang={l} aria-current={l === lang ? "page" : undefined}
-          className={`rounded-full px-2.5 py-1 transition ${l === lang ? "bg-white/15 text-white" : "text-white/45 hover:text-white"}`}>{l}</a>
-      ))}
-    </nav>
+    <main className="mx-auto max-w-6xl px-5 py-12 sm:py-16">
+      <header className="flex flex-col gap-8 border-b border-white/10 pb-10">
+        <SiteTop lang={lang} page="games" kicker={t.kicker} />
+        <h1 className="max-w-3xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">{g.title}</h1>
+        <p className="max-w-2xl text-white/60 sm:text-lg">{g.intro(GAME_COUNT)}</p>
+      </header>
+      <GamesPage lang={lang} nf={nf} rate={fx.rate} earnedUsd={goal.earned} targetUsd={goal.target} orderUrl={orderUrl("games_offer")} />
+    </main>
   );
 }
 
 export default async function Dashboard({ params }: { params: Promise<{ lang?: string[] }> }) {
-  const lang = parseLang((await params).lang);
-  if (!lang) notFound();
+  const route = parseRoute((await params).lang);
+  if (!route) notFound();
+  const { lang, page } = route;
   const t = T[lang];
+  if (page === "games") return <Games lang={lang} />;
   const [channels, fx] = await Promise.all([getDashboard(), usdToUzs()]);
   const ctx: Ctx = { t, lang, rate: fx.rate, nf: new Intl.NumberFormat(t.locale === "en-US" ? "en-US" : "ru-RU") };
   const prices = new Map(channels.map((c) => [c.key, adPriceUsd(c, c.priceUsd)]));
@@ -297,10 +316,7 @@ export default async function Dashboard({ params }: { params: Promise<{ lang?: s
     </a>
     <main className="mx-auto max-w-6xl px-5 py-12 sm:py-16">
       <header className="flex flex-col gap-8 border-b border-white/10 pb-10">
-        <div className="flex items-center justify-between gap-4">
-          <div className="text-sm font-semibold uppercase tracking-[0.2em] text-white/40">{t.kicker}</div>
-          <LangSwitch lang={lang} />
-        </div>
+        <SiteTop lang={lang} page="ads" kicker={t.kicker} />
         <h1 className="max-w-3xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">{t.title}</h1>
         <div className="flex flex-wrap gap-x-12 gap-y-6">
           <div>
