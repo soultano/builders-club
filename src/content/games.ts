@@ -135,7 +135,7 @@ export const GAME_CASES: GameCase[] = [
       { ru: "18+", uz: "18+", en: "18+" },
     ],
     bot: "tutdaraxt_bot",
-    accent: "#3f9a55",
+    accent: "#a8f0b5",
   },
   {
     key: "chess",
