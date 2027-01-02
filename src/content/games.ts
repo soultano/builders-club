@@ -121,6 +121,23 @@ export const GAME_CASES: GameCase[] = [
     accent: "#ff9d4d",
   },
   {
+    key: "daraxt",
+    title: { ru: "Тут Дарахт", uz: "Tut Daraxt", en: "Tut Daraxt" },
+    genre: { ru: "Прогулка с камерой", uz: "Kamera bilan sayr", en: "Camera walk" },
+    text: {
+      ru: "Игра для прогулок: находишь настоящее дерево, наводишь камеру, и оно встаёт на карту и поселяется в твоём кишлаке. Пока бета.",
+      uz: "Sayr uchun o‘yin: haqiqiy daraxtni topasiz, kamerani tutasiz, u xaritaga tushadi va qishlog‘ingizga ko‘chadi. Hozircha beta.",
+      en: "A game for walks: find a real tree, point the camera, and it lands on the map and moves into your village. In beta.",
+    },
+    tags: [
+      { ru: "Живая карта", uz: "Jonli xarita", en: "Live map" },
+      { ru: "Узнаёт дерево по камере", uz: "Daraxtni kameradan taniydi", en: "Recognises trees" },
+      { ru: "18+", uz: "18+", en: "18+" },
+    ],
+    bot: "tutdaraxt_bot",
+    accent: "#3f9a55",
+  },
+  {
     key: "chess",
     title: { ru: "Chess Noir", uz: "Chess Noir", en: "Chess Noir" },
     genre: { ru: "Шахматы", uz: "Shaxmat", en: "Chess" },
